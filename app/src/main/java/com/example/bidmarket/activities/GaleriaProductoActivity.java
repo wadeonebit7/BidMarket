@@ -32,7 +32,7 @@ import java.util.concurrent.Executors;
  * La lista admite hasta diez fotos y usa la primera como portada.
  * Para confirmar, debe quedar al menos una foto.
  */
-public class GaleriaProductoActivity extends AppCompatActivity {
+public class GaleriaProductoActivity extends SesionActivity {
     private final ArrayList<String> rutas = new ArrayList<>();
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private LinearLayout lista;

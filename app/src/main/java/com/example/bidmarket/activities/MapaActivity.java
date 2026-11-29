@@ -31,7 +31,7 @@ import java.util.concurrent.Executors;
  * También muestra las lecturas del acelerómetro si el teléfono tiene ese sensor.
  * El mapa requiere una clave habilitada para Maps SDK for Android.
  */
-public class MapaActivity extends AppCompatActivity implements SensorEventListener {
+public class MapaActivity extends SesionActivity implements SensorEventListener {
     private GoogleMap mapa;
     private final ExecutorService io=Executors.newSingleThreadExecutor();
     private FusedLocationProviderClient fused;

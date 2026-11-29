@@ -17,7 +17,7 @@ import java.util.concurrent.*;
  * Muestra las conversaciones del usuario que tiene la sesión abierta.
  * Cada fila muestra el título de la publicación, la otra persona y el último mensaje.
  */
-public class HistorialChatsActivity extends AppCompatActivity {
+public class HistorialChatsActivity extends SesionActivity {
     private final ExecutorService io=Executors.newSingleThreadExecutor();
     private ChatRepository repo;private int usuario;
     /**

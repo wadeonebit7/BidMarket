@@ -31,7 +31,7 @@ import com.example.bidmarket.R;
  * Las acciones que aparecen dependen de si el usuario es el dueño, de la
  * modalidad de venta y del estado de la publicación o de la subasta.
  */
-public class DetallePublicacionActivity extends AppCompatActivity {
+public class DetallePublicacionActivity extends SesionActivity {
     private final ExecutorService io=Executors.newSingleThreadExecutor();
     private PublicacionRepository repo;
     private long pubId;

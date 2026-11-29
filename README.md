@@ -25,6 +25,8 @@ La galería está preparada para mostrar el catálogo, el detalle de una publica
 ## Funciones principales
 
 - **Acceso.** Registro e inicio de sesión con correo y contraseña. También se puede entrar con Google y vincular la cuenta a un perfil local.
+- **Sesión y perfil.** La sesión guardada se valida contra un usuario y una cuenta activa al abrir las pantallas privadas. En Mi espacio se pueden editar nombre, @usuario, descripción y foto circular. La disponibilidad del @usuario se comprueba mientras se escribe y al guardar.
+- **Configuración.** El menú de tres puntos de Mi espacio abre una pantalla propia con secciones desplegables para el correo, el método de acceso y el cambio de contraseña. Las cuentas BidMarket pueden cambiar su contraseña con la contraseña actual, la nueva repetida y una confirmación final; las cuentas Google administran su contraseña en Google.
 - **Publicaciones.** Crear, editar, pausar, reactivar y retirar publicaciones desde Mi espacio → Mis publicaciones. Allí también se consultan las vendidas y retiradas en modo de lectura. Cada publicación tiene una categoría y entre 1 y 10 fotos; la primera se usa como portada.
 - **Venta directa.** El comprador envía una solicitud al precio publicado. El vendedor la acepta o rechaza desde Mis publicaciones, y el comprador puede cancelarla mientras esté pendiente. Solo la aceptación registra una compra y marca la publicación como vendida. Mientras esté pendiente, no se admiten otras solicitudes ni cambios en la publicación. No se procesan pagos.
 - **Subastas.** Los compradores pueden hacer ofertas durante el plazo de la subasta. Una nueva puja debe alcanzar el precio inicial y superar la mayor oferta registrada.

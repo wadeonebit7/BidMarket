@@ -89,6 +89,8 @@ public final class AuthRepository {
         SQLiteDatabase db = helper.getWritableDatabase();
         db.beginTransaction();
         try {
+            if(!PerfilRepository.disponible(db,-1,-1,usuario))
+                throw new IllegalArgumentException("Ese nombre de usuario ya está en uso");
             ContentValues cuenta = new ContentValues();
             cuenta.put(Cuentas.NAME, nombre);
             cuenta.put(Cuentas.USER_NAME, usuario);

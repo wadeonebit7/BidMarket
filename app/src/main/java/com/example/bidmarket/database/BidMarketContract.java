@@ -119,6 +119,7 @@ public final class BidMarketContract {
          */
         public static final String PROFILE_PICTURE_URL =
                 "profile_picture_url";
+        public static final String DESCRIPTION = "description";
         /**
          * Columna con el nombre.
          */

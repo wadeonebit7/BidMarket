@@ -37,7 +37,7 @@ import com.google.firebase.auth.FirebaseAuth;
  * Desde esta pantalla se puede abrir una publicación, crear una nueva,
  * revisar los chats y las notificaciones o cerrar sesión.
  */
-public class DashboardActivity extends AppCompatActivity {
+public class DashboardActivity extends SesionActivity {
     private final ExecutorService io=Executors.newSingleThreadExecutor();
     private PublicacionRepository repo;
     private PublicacionAdapter adapter;

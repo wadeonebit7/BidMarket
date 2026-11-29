@@ -33,7 +33,7 @@ public final class BidMarketDbHelper extends SQLiteOpenHelper {
     /**
      * Versión del esquema que usa la aplicación.
      */
-    public static final int DATABASE_VERSION = 5;
+    public static final int DATABASE_VERSION = 6;
 
     /**
      * Prepara el acceso a la base de datos local con su nombre y versión.
@@ -132,6 +132,7 @@ public final class BidMarketDbHelper extends SQLiteOpenHelper {
                         "(" + Cuentas.ID + ") ON DELETE CASCADE, " +
 
                         Usuarios.PROFILE_PICTURE_URL + " TEXT, " +
+                        Usuarios.DESCRIPTION + " TEXT NOT NULL DEFAULT '', " +
                         Usuarios.NAME + " TEXT, " +
                         Usuarios.USER_NAME + " TEXT NOT NULL UNIQUE, " +
                         Usuarios.RATING_SCORE + " REAL" +
@@ -775,6 +776,9 @@ public final class BidMarketDbHelper extends SQLiteOpenHelper {
         }
         if (oldVersion < 5) {
             crearSolicitudesCompra(db);
+        }
+        if (oldVersion < 6 && newVersion >= 6) {
+            db.execSQL("ALTER TABLE usuarios ADD COLUMN description TEXT NOT NULL DEFAULT ''");
         }
     }
 

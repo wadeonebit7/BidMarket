@@ -17,7 +17,7 @@ import java.util.concurrent.*;
  * Muestra una conversación de BidMarket+ y permite enviar mensajes.
  * Usa el ID de la sesión local y el ID del chat para cargar los mensajes.
  */
-public class ChatActivity extends AppCompatActivity {
+public class ChatActivity extends SesionActivity {
     private final ExecutorService io=Executors.newSingleThreadExecutor();
     private ChatRepository repo;private int usuario;private long chatId;
     /**

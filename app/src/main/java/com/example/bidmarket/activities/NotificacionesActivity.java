@@ -16,7 +16,7 @@ import java.util.concurrent.Executors;
  * Muestra los avisos locales del usuario y los marca como leídos al consultarlos.
  * Esta pantalla no recibe notificaciones push.
  */
-public class NotificacionesActivity extends AppCompatActivity {
+public class NotificacionesActivity extends SesionActivity {
     private final ExecutorService io=Executors.newSingleThreadExecutor();
     /**
      * Comprueba que haya un usuario guardado y carga sus avisos en segundo plano.

@@ -35,7 +35,7 @@ import androidx.core.view.WindowCompat;
  * Permite elegir la modalidad de venta, ordenar las fotos y agregar
  * la ubicación antes de guardar los cambios.
  */
-public class CrearPublicacionActivity extends AppCompatActivity {
+public class CrearPublicacionActivity extends SesionActivity {
     private EditText titulo,descripcion,precio,ubicacion;
     private Spinner condiciones,categorias,modalidad;
     private ImageView imagenVista;

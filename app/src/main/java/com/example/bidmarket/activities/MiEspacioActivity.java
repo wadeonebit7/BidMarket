@@ -30,7 +30,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /** Muestra las publicaciones propias y las publicaciones guardadas del usuario. */
-public final class MiEspacioActivity extends AppCompatActivity {
+public final class MiEspacioActivity extends SesionActivity {
     private static final int PROPIAS = 0;
     private static final int FAVORITOS = 1;
 
@@ -43,6 +43,7 @@ public final class MiEspacioActivity extends AppCompatActivity {
     private TextView vacio;
     private MaterialButton btnPropias;
     private MaterialButton btnFavoritos;
+    private PerfilController perfil;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -58,7 +59,7 @@ public final class MiEspacioActivity extends AppCompatActivity {
         View root = findViewById(R.id.miEspacioRoot);
         ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
             Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars()
-                    | WindowInsetsCompat.Type.displayCutout());
+                    | WindowInsetsCompat.Type.displayCutout() | WindowInsetsCompat.Type.ime());
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
             return insets;
         });
@@ -75,6 +76,7 @@ public final class MiEspacioActivity extends AppCompatActivity {
 
         MaterialToolbar toolbar = findViewById(R.id.toolbarMiEspacio);
         toolbar.setNavigationOnClickListener(v -> finish());
+        perfil=new PerfilController(this,io,usuarioId,state);
 
         RecyclerView lista = findViewById(R.id.rvMiEspacio);
         lista.setLayoutManager(new GridLayoutManager(this, 2));
@@ -113,6 +115,7 @@ public final class MiEspacioActivity extends AppCompatActivity {
 
     @Override protected void onResume() {
         super.onResume();
+        if(perfil!=null)perfil.cargar();
         cargar();
     }
 
@@ -140,10 +143,12 @@ public final class MiEspacioActivity extends AppCompatActivity {
 
     @Override protected void onSaveInstanceState(Bundle out) {
         out.putInt("seccion", seccion);
+        if(perfil!=null)perfil.guardarEstado(out);
         super.onSaveInstanceState(out);
     }
 
     @Override protected void onDestroy() {
+        if(perfil!=null)perfil.destruir();
         super.onDestroy();
         io.shutdown();
     }

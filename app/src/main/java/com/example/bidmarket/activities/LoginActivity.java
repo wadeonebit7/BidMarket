@@ -106,10 +106,22 @@ public class LoginActivity extends AppCompatActivity {
 
         botonGoogle.setOnClickListener(v -> flujoGoogle.iniciar());
 
-        if (!flujoGoogle.restaurarSiEsGoogle()
-                && getSharedPreferences("MisPreferencias", MODE_PRIVATE)
-                .getInt("usuario_id", -1) > 0) {
-            abrir();
+        if(haySesionGuardada){
+            ingresar.setEnabled(false);botonGoogle.setEnabled(false);
+            findViewById(R.id.tvIrRegistro).setEnabled(false);
+            io.execute(()->{
+                int id=com.example.bidmarket.auth.SesionManager.validar(getApplicationContext());
+                runOnUiThread(()->{
+                    if(isFinishing()||isDestroyed()) return;
+                    if(id>0) abrir();
+                    else{
+                        root.setVisibility(View.VISIBLE);
+                        ingresar.setEnabled(true);botonGoogle.setEnabled(true);
+                        findViewById(R.id.tvIrRegistro).setEnabled(true);
+                        mensaje("Vuelve a iniciar sesión");
+                    }
+                });
+            });
         }
     }
     /**
@@ -139,7 +151,7 @@ public class LoginActivity extends AppCompatActivity {
                     getSharedPreferences("MisPreferencias", MODE_PRIVATE)
                             .edit()
                             .putInt("usuario_id", usuarioId)
-                            .remove("auth_provider")
+                            .putString("auth_provider","LOCAL")
                             .apply();
                     abrir();
                 } else {

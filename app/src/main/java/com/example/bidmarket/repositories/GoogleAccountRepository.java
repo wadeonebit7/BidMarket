@@ -106,10 +106,7 @@ public final class GoogleAccountRepository {
                 );
             }
 
-            if (existe(db, Cuentas.TABLE, Cuentas.ID,
-                    Cuentas.USER_NAME + " = ?", usuario)
-                    || existe(db, Usuarios.TABLE, Usuarios.ID,
-                    Usuarios.USER_NAME + " = ?", usuario)) {
+            if (!PerfilRepository.disponible(db,-1,-1,usuario)) {
                 throw new IllegalArgumentException(
                         "Ese nombre de usuario ya está en uso"
                 );
