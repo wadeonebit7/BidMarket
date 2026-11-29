@@ -33,7 +33,7 @@ public final class BidMarketDbHelper extends SQLiteOpenHelper {
     /**
      * Versión del esquema que usa la aplicación.
      */
-    public static final int DATABASE_VERSION = 4;
+    public static final int DATABASE_VERSION = 5;
 
     /**
      * Prepara el acceso a la base de datos local con su nombre y versión.
@@ -82,6 +82,7 @@ public final class BidMarketDbHelper extends SQLiteOpenHelper {
         crearTablasVentasYSubastas(db);
         crearTablasChat(db);
         crearTablaIdentidades(db);
+        crearSolicitudesCompra(db);
 
         crearIndicesPublicaciones(db);
         insertarCategorias(db);
@@ -772,6 +773,23 @@ public final class BidMarketDbHelper extends SQLiteOpenHelper {
         if (oldVersion < 4) {
             crearTablaIdentidades(db);
         }
+        if (oldVersion < 5) {
+            crearSolicitudesCompra(db);
+        }
+    }
+
+    /** Conserva el historial de solicitudes sin alterar las compras ya confirmadas. */
+    private void crearSolicitudesCompra(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE solicitudes_compra (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT," +
+                "publicacion_id INTEGER NOT NULL REFERENCES publicaciones(id)," +
+                "comprador_id INTEGER NOT NULL REFERENCES usuarios(id)," +
+                "precio REAL NOT NULL CHECK(precio>0)," +
+                "fecha_ms INTEGER NOT NULL," +
+                "status TEXT NOT NULL DEFAULT 'PENDIENTE' " +
+                "CHECK(status IN ('PENDIENTE','ACEPTADA','RECHAZADA','CANCELADA')))");
+        db.execSQL("CREATE UNIQUE INDEX solicitud_pendiente_publicacion " +
+                "ON solicitudes_compra(publicacion_id) WHERE status='PENDIENTE'");
     }
 
     // =====================================================

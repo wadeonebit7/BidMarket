@@ -11,6 +11,9 @@ public class Publicacion {
     private String condicion;
     private String modalidad;
     private String imageUrl; // Tomaremos la imagen con display_order = 1
+    private int vendedorId;
+    private String estado;
+    private boolean favorita;
 
     /**
      * Crea una publicación con los datos que se muestran en el catálogo.
@@ -24,6 +27,12 @@ public class Publicacion {
      * @param modalidad modalidad de la publicación, como venta directa o subasta.
      */
     public Publicacion(int id, String titulo, double precio, String moneda, String condicion, String imageUrl, String modalidad) {
+        this(id, titulo, precio, moneda, condicion, imageUrl, modalidad, -1, null, false);
+    }
+
+    public Publicacion(int id, String titulo, double precio, String moneda,
+                       String condicion, String imageUrl, String modalidad,
+                       int vendedorId, String estado, boolean favorita) {
         this.id = id;
         this.titulo = titulo;
         this.precio = precio;
@@ -31,6 +40,9 @@ public class Publicacion {
         this.condicion = condicion;
         this.imageUrl = imageUrl;
         this.modalidad = modalidad;
+        this.vendedorId = vendedorId;
+        this.estado = estado;
+        this.favorita = favorita;
     }
 
     // Agrega los Getters para cada propiedad
@@ -76,4 +88,8 @@ public class Publicacion {
      * @return valor que identifica la modalidad de la publicación.
      */
     public String getModalidad() { return modalidad; }
+    public int getVendedorId() { return vendedorId; }
+    public String getEstado() { return estado; }
+    public boolean isFavorita() { return favorita; }
+    public void setFavorita(boolean favorita) { this.favorita = favorita; }
 }

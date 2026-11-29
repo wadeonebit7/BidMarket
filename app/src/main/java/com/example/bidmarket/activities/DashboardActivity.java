@@ -41,6 +41,7 @@ public class DashboardActivity extends AppCompatActivity {
     private final ExecutorService io=Executors.newSingleThreadExecutor();
     private PublicacionRepository repo;
     private PublicacionAdapter adapter;
+    private int usuarioId;
     /**
      * Configura la pantalla, la barra superior y la lista de publicaciones.
      * También conecta los botones para crear una publicación y revisar los chats.
@@ -87,12 +88,17 @@ public class DashboardActivity extends AppCompatActivity {
 
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main),(v,insets)->{Insets bars=insets.getInsets(WindowInsetsCompat.Type.systemBars());v.setPadding(bars.left,bars.top,bars.right,bars.bottom);return insets;});
         setSupportActionBar((Toolbar)findViewById(R.id.topAppBar));
+        usuarioId=getSharedPreferences("MisPreferencias",MODE_PRIVATE).getInt("usuario_id",-1);
+        if(usuarioId<=0){finish();return;}
         repo=new PublicacionRepository(this);
         RecyclerView lista=findViewById(R.id.rvPublicaciones);
         lista.setLayoutManager(new GridLayoutManager(this, 2));
-        adapter=new PublicacionAdapter(new java.util.ArrayList<>(),pub->{Intent i=new Intent(this,DetallePublicacionActivity.class);i.putExtra("publicacion_id",(long)pub.getId());startActivity(i);});
+        adapter=new PublicacionAdapter(new java.util.ArrayList<>(),
+                pub->{Intent i=new Intent(this,DetallePublicacionActivity.class);i.putExtra("publicacion_id",(long)pub.getId());startActivity(i);});
         lista.setAdapter(adapter);
         findViewById(R.id.fabAgregarPublicacion).setOnClickListener(v->startActivity(new Intent(this,CrearPublicacionActivity.class)));
+        findViewById(R.id.btnMiEspacio).setOnClickListener(v->
+                startActivity(new Intent(this,MiEspacioActivity.class)));
         findViewById(R.id.btnMisChats).setOnClickListener(v -> {
             Intent intent = new Intent(
                     DashboardActivity.this,
@@ -107,7 +113,7 @@ public class DashboardActivity extends AppCompatActivity {
      * Si falla la consulta, muestra un aviso sin reemplazar la lista.
      */
     @Override protected void onResume(){super.onResume();io.execute(()->{
-        try{List<Publicacion> pubs=repo.listar();runOnUiThread(()->adapter.reemplazar(pubs));}
+        try{List<Publicacion> pubs=repo.listar(usuarioId);runOnUiThread(()->adapter.reemplazar(pubs));}
         catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}
     });}
 

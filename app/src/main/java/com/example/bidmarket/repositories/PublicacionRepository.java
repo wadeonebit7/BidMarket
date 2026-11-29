@@ -13,6 +13,7 @@ import com.example.bidmarket.database.BidMarketContract.Subastas;
 import com.example.bidmarket.database.BidMarketContract.Pujas;
 import com.example.bidmarket.database.BidMarketContract.Compras;
 import com.example.bidmarket.database.BidMarketContract.Notificaciones;
+import com.example.bidmarket.database.BidMarketContract.Favoritos;
 import com.example.bidmarket.models.Publicacion;
 
 import java.util.ArrayList;
@@ -26,6 +27,7 @@ import java.util.List;
 public class PublicacionRepository {
 
     private final BidMarketDbHelper helper;
+    private final Context contexto;
 
     /**
      * Prepara el acceso a la base de datos del catálogo.
@@ -33,6 +35,7 @@ public class PublicacionRepository {
      * @param context contexto del que se obtiene el contexto de la aplicación.
      */
     public PublicacionRepository(Context context) {
+        contexto = context.getApplicationContext();
         helper = new BidMarketDbHelper(
                 context.getApplicationContext()
         );
@@ -140,7 +143,8 @@ public class PublicacionRepository {
      *         si no hay publicaciones activas.
      * @throws android.database.sqlite.SQLiteException si falla la consulta.
      */
-    public List<Publicacion> listar() {
+    public List<Publicacion> listar(int usuarioId) {
+        actualizarSubastas();
 
         List<Publicacion> resultado = new ArrayList<>();
 
@@ -152,7 +156,12 @@ public class PublicacionRepository {
                         "p." + Publicaciones.CURRENCY + ", " +
                         "p." + Publicaciones.CONDITION + ", " +
                         "i." + Imagenes.IMAGE_URL + ", " +
-                        "p." + Publicaciones.MODALIDAD + " " +
+                        "p." + Publicaciones.MODALIDAD + ", " +
+                        "p." + Publicaciones.VENDEDOR_ID + ", " +
+                        "p." + Publicaciones.STATUS + ", " +
+                        "EXISTS(SELECT 1 FROM " + Favoritos.TABLE + " f " +
+                        "WHERE f." + Favoritos.PUBLICACION_ID + " = p." + Publicaciones.ID + " " +
+                        "AND f." + Favoritos.USUARIO_ID + " = ?) " +
 
                         "FROM " + Publicaciones.TABLE + " p " +
 
@@ -166,6 +175,7 @@ public class PublicacionRepository {
                         "ORDER BY p." + Publicaciones.ID + " DESC";
 
         String[] argumentos = {
+                String.valueOf(usuarioId),
                 String.valueOf(Imagenes.ORDEN_PORTADA),
                 Publicaciones.ACTIVO
         };
@@ -183,13 +193,50 @@ public class PublicacionRepository {
                         cursor.getString(3),
                         cursor.getString(4),
                         cursor.getString(5),
-                        cursor.getString(6)
+                        cursor.getString(6),
+                        cursor.getInt(7),
+                        cursor.getString(8),
+                        cursor.getInt(9) == 1
                 );
 
                 resultado.add(publicacion);
             }
         }
 
+        return resultado;
+    }
+
+    /**
+     * Consulta las publicaciones del vendedor, incluidas las pausadas y vendidas.
+     * Incluye las retiradas como registros de solo lectura.
+     */
+    public List<Publicacion> listarPropias(int vendedorId) {
+        actualizarSubastas();
+        List<Publicacion> resultado = new ArrayList<>();
+        String sql =
+                "SELECT p." + Publicaciones.ID + ", p." + Publicaciones.TITLE +
+                        ", p." + Publicaciones.PRICE + ", p." + Publicaciones.CURRENCY +
+                        ", p." + Publicaciones.CONDITION + ", i." + Imagenes.IMAGE_URL +
+                        ", p." + Publicaciones.MODALIDAD + ", p." + Publicaciones.VENDEDOR_ID +
+                        ", p." + Publicaciones.STATUS + " " +
+                        "FROM " + Publicaciones.TABLE + " p " +
+                        "LEFT JOIN " + Imagenes.TABLE + " i ON i." + Imagenes.PUBLICACION_ID +
+                        " = p." + Publicaciones.ID + " AND i." + Imagenes.DISPLAY_ORDER + " = ? " +
+                        "WHERE p." + Publicaciones.VENDEDOR_ID + " = ? " +
+                        "ORDER BY p." + Publicaciones.ID + " DESC";
+
+        try (Cursor cursor = helper.getReadableDatabase().rawQuery(sql, new String[]{
+                String.valueOf(Imagenes.ORDEN_PORTADA),
+                String.valueOf(vendedorId)
+        })) {
+            while (cursor.moveToNext()) {
+                resultado.add(new Publicacion(
+                        cursor.getInt(0), cursor.getString(1), cursor.getDouble(2),
+                        cursor.getString(3), cursor.getString(4), cursor.getString(5),
+                        cursor.getString(6), cursor.getInt(7), cursor.getString(8), false
+                ));
+            }
+        }
         return resultado;
     }
 
@@ -206,6 +253,7 @@ public class PublicacionRepository {
      * @throws android.database.sqlite.SQLiteException si falla la consulta.
      */
     public Cursor detalle(long id) {
+        actualizarSubastas();
 
         String sql =
                 "SELECT " +
@@ -291,6 +339,7 @@ public class PublicacionRepository {
             List<String> rutasImagenes
     ) {
 
+        actualizarSubastas();
         if (precio <= 0
                 || titulo == null
                 || titulo.trim().isEmpty()
@@ -308,6 +357,11 @@ public class PublicacionRepository {
         db.beginTransaction();
 
         try {
+            if (id > 0) comprobarSinSolicitud(db, id);
+            if (id > 0 && !PermisosPublicacion.consultar(db, id, vendedorId,
+                    System.currentTimeMillis()).editar) {
+                throw new IllegalArgumentException("Esta publicación no admite edición");
+            }
             ContentValues valores = new ContentValues();
 
             valores.put(
@@ -609,7 +663,7 @@ public class PublicacionRepository {
      *
      * @param id ID de la publicación.
      * @param propietario ID del propietario que solicita el cambio.
-     * @param estado nuevo estado. Puede ser activo, pausado, vendido o borrado.
+     * @param estado nuevo estado: activo, pausado o borrado. La venta exige una compra.
      * @return {@code true} si se actualiza una fila. Devuelve {@code false} si el
      *         estado no es válido o no se encuentra una publicación editable del propietario.
      * @throws android.database.sqlite.SQLiteException si falla la actualización.
@@ -619,10 +673,10 @@ public class PublicacionRepository {
             int propietario,
             String estado
     ) {
+        actualizarSubastas();
 
         if (!Publicaciones.ACTIVO.equals(estado)
                 && !Publicaciones.PAUSADO.equals(estado)
-                && !Publicaciones.VENDIDO.equals(estado)
                 && !Publicaciones.BORRADO.equals(estado)) {
 
             return false;
@@ -651,14 +705,33 @@ public class PublicacionRepository {
                 Publicaciones.PAUSADO
         };
 
-        int actualizados = helper.getWritableDatabase().update(
-                Publicaciones.TABLE,
-                valores,
-                seleccion,
-                argumentos
-        );
+        SQLiteDatabase db = helper.getWritableDatabase();
+        db.beginTransaction();
+        try {
+            comprobarSinSolicitud(db, id);
+            PermisosPublicacion permisos=PermisosPublicacion.consultar(db,id,propietario,System.currentTimeMillis());
+            boolean permitido=Publicaciones.ACTIVO.equals(estado)?permisos.reactivar:
+                    Publicaciones.PAUSADO.equals(estado)?permisos.pausar:permisos.borrar;
+            if(!permitido) return false;
+            int actualizados = db.update(
+                    Publicaciones.TABLE,
+                    valores,
+                    seleccion,
+                    argumentos
+            );
 
-        return actualizados == 1;
+            db.setTransactionSuccessful();
+            return actualizados == 1;
+        } finally { db.endTransaction(); }
+    }
+
+    private void comprobarSinSolicitud(SQLiteDatabase db, long publicacion) {
+        try (Cursor cursor = db.rawQuery("SELECT id FROM solicitudes_compra " +
+                "WHERE publicacion_id=? AND status='PENDIENTE'",
+                new String[]{String.valueOf(publicacion)})) {
+            if (cursor.moveToFirst()) throw new IllegalArgumentException(
+                    "Resuelve la solicitud de compra antes de modificar la publicación");
+        }
     }
 
     // =====================================================
@@ -682,18 +755,22 @@ public class PublicacionRepository {
             int postorId,
             long monto
     ) {
+        actualizarSubastas();
 
         SQLiteDatabase db = helper.getWritableDatabase();
 
         db.beginTransaction();
 
         try {
+            // Reconciliar con el mismo bloqueo de escritura que protege la puja.
+            SubastaLifecycle.actualizar(db, System.currentTimeMillis());
             long subastaId;
             long inicio;
             long fin;
             long minimo;
             long ofertaActual;
             int vendedor;
+            String estadoSubasta;
 
             String sql =
                     "SELECT " +
@@ -708,7 +785,7 @@ public class PublicacionRepository {
                             "FROM " + Pujas.TABLE + " " +
                             "WHERE " + Pujas.SUBASTA_ID +
                             " = s." + Subastas.ID +
-                            "), 0) " +
+                            "), 0), s." + Subastas.STATUS + " " +
 
                             "FROM " + Subastas.TABLE + " s " +
 
@@ -727,6 +804,7 @@ public class PublicacionRepository {
             try (Cursor cursor = db.rawQuery(sql, argumentos)) {
 
                 if (!cursor.moveToFirst()) {
+                    db.setTransactionSuccessful();
                     throw new IllegalArgumentException(
                             "Subasta no disponible"
                     );
@@ -738,11 +816,13 @@ public class PublicacionRepository {
                 minimo = cursor.getLong(3);
                 vendedor = cursor.getInt(4);
                 ofertaActual = cursor.getLong(5);
+                estadoSubasta = cursor.getString(6);
             }
 
             long ahora = System.currentTimeMillis();
 
-            if (ahora < inicio || ahora >= fin) {
+            if (!PermisosPublicacion.consultar(db,publicacionId,postorId,ahora).pujar) {
+                db.setTransactionSuccessful();
                 throw new IllegalArgumentException(
                         "La subasta no está en curso"
                 );
@@ -752,6 +832,15 @@ public class PublicacionRepository {
                 throw new IllegalArgumentException(
                         "No puedes pujar por tu propia publicación"
                 );
+            }
+
+            try (Cursor usuario = db.rawQuery(
+                    "SELECT u.id FROM usuarios u JOIN cuentas c ON c.id=u.cuentas_id " +
+                    "WHERE u.id=? AND c.status=?",
+                    new String[]{String.valueOf(postorId), "ACTIVE"})) {
+                if (!usuario.moveToFirst()) {
+                    throw new IllegalArgumentException("Postor inválido o cuenta inactiva");
+                }
             }
 
             if (monto <= ofertaActual || monto < minimo) {
@@ -834,8 +923,8 @@ public class PublicacionRepository {
     // =====================================================
 
     /**
-     * Registra la compra de una publicación activa de venta directa, la marca
-     * como vendida y guarda un aviso local para el vendedor. No procesa pagos.
+     * Envía una solicitud pendiente de compra directa al vendedor.
+     * La compra solo se registra cuando el vendedor la acepta. No procesa pagos.
      *
      * @param pubId ID de la publicación que se quiere comprar.
      * @param comprador ID del usuario que realiza la compra.
@@ -844,118 +933,7 @@ public class PublicacionRepository {
      * @throws android.database.sqlite.SQLiteException si falla una operación de SQLite.
      */
     public void comprar(long pubId, int comprador) {
-
-        SQLiteDatabase db = helper.getWritableDatabase();
-
-        db.beginTransaction();
-
-        try {
-            int vendedor;
-            double precio;
-
-            String sql =
-                    "SELECT " +
-                            Publicaciones.VENDEDOR_ID + ", " +
-                            Publicaciones.PRICE + " " +
-                            "FROM " + Publicaciones.TABLE + " " +
-                            "WHERE " + Publicaciones.ID + " = ? " +
-                            "AND " + Publicaciones.MODALIDAD + " = ? " +
-                            "AND " + Publicaciones.STATUS + " = ?";
-
-            String[] argumentos = {
-                    String.valueOf(pubId),
-                    Publicaciones.VENTA,
-                    Publicaciones.ACTIVO
-            };
-
-            try (Cursor cursor = db.rawQuery(sql, argumentos)) {
-
-                if (!cursor.moveToFirst()) {
-                    throw new IllegalArgumentException(
-                            "La publicación no está disponible para compra"
-                    );
-                }
-
-                vendedor = cursor.getInt(0);
-                precio = cursor.getDouble(1);
-            }
-
-            if (comprador == vendedor) {
-                throw new IllegalArgumentException(
-                        "No puedes comprar tu propio producto"
-                );
-            }
-
-            long ahora = System.currentTimeMillis();
-
-            ContentValues compra = new ContentValues();
-
-            compra.put(Compras.PUBLICACION_ID, pubId);
-            compra.put(Compras.COMPRADOR_ID, comprador);
-            compra.put(Compras.VENDEDOR_ID, vendedor);
-            compra.put(Compras.PRECIO_ACORDADO, precio);
-            compra.put(Compras.FECHA, ahora);
-
-            db.insertOrThrow(
-                    Compras.TABLE,
-                    null,
-                    compra
-            );
-
-            ContentValues estado = new ContentValues();
-
-            estado.put(
-                    Publicaciones.STATUS,
-                    Publicaciones.VENDIDO
-            );
-
-            int actualizados = db.update(
-                    Publicaciones.TABLE,
-                    estado,
-                    Publicaciones.ID + " = ? AND " +
-                            Publicaciones.STATUS + " = ?",
-                    new String[]{
-                            String.valueOf(pubId),
-                            Publicaciones.ACTIVO
-                    }
-            );
-
-            if (actualizados != 1) {
-                throw new IllegalArgumentException(
-                        "La publicación ya no está disponible"
-                );
-            }
-
-            ContentValues notificacion =
-                    new ContentValues();
-
-            notificacion.put(
-                    Notificaciones.USUARIO_ID,
-                    vendedor
-            );
-
-            notificacion.put(
-                    Notificaciones.MENSAJE,
-                    "Se registró una compra local para " +
-                            "la publicación #" + pubId
-            );
-
-            notificacion.put(
-                    Notificaciones.FECHA,
-                    ahora
-            );
-
-            db.insertOrThrow(
-                    Notificaciones.TABLE,
-                    null,
-                    notificacion
-            );
-
-            db.setTransactionSuccessful();
-
-        } finally {
-            db.endTransaction();
-        }
+        new SolicitudCompraRepository(contexto).solicitar(pubId, comprador);
     }
 
     // =====================================================
@@ -972,6 +950,7 @@ public class PublicacionRepository {
      * @throws android.database.sqlite.SQLiteException si falla la consulta.
      */
     public long[] estadoSubasta(long pubId) {
+        actualizarSubastas();
 
         String sql =
                 "SELECT " +
@@ -1008,5 +987,26 @@ public class PublicacionRepository {
         }
 
         return null;
+    }
+
+    /** Reconciliación local; no depende de que la aplicación permanezca abierta. */
+    public void actualizarSubastas() {
+        SubastaLifecycle.actualizar(helper.getWritableDatabase(), System.currentTimeMillis());
+    }
+
+    public PermisosPublicacion permisos(long publicacion, int usuario) {
+        actualizarSubastas();
+        return PermisosPublicacion.consultar(helper.getReadableDatabase(),publicacion,usuario,
+                System.currentTimeMillis());
+    }
+
+    /** Estado persistido de la subasta, además de las fechas y montos del resumen. */
+    public String estadoActualSubasta(long publicacionId) {
+        actualizarSubastas();
+        try (Cursor cursor = helper.getReadableDatabase().rawQuery(
+                "SELECT status FROM subastas WHERE publicacion_id=?",
+                new String[]{String.valueOf(publicacionId)})) {
+            return cursor.moveToFirst() ? cursor.getString(0) : null;
+        }
     }
 }

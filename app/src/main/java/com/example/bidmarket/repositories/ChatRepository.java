@@ -125,9 +125,8 @@ public final class ChatRepository {
 
     /**
      * Comprueba si la publicación admite un chat con el usuario que lo solicita.
-     * Para una subasta, la fecha de cierre debe haber pasado y la subasta no
-     * puede estar cancelada. Para una venta directa, la publicación debe estar
-     * activa o vendida.
+     * Exige una compra confirmada y que el solicitante sea su comprador o vendedor.
+     * En subastas exige además una adjudicación finalizada.
      *
      * @param db base de datos donde se consulta la publicación.
      * @param publicacionId ID de la publicación.
@@ -136,82 +135,10 @@ public final class ChatRepository {
      *         pertenece al solicitante o no cumple las condiciones para abrir el chat.
      * @throws android.database.sqlite.SQLiteException si falla la consulta.
      */
-    private void validarInicio(
-            SQLiteDatabase db,
-            long publicacionId,
-            int solicitante
-    ) {
-
-        String sql =
-                "SELECT " +
-                        "p." + Publicaciones.VENDEDOR_ID + ", " +
-                        "p." + Publicaciones.MODALIDAD + ", " +
-                        "p." + Publicaciones.STATUS + ", " +
-                        "s." + Subastas.FIN + ", " +
-                        "s." + Subastas.STATUS + " " +
-
-                        "FROM " + Publicaciones.TABLE + " p " +
-
-                        "LEFT JOIN " + Subastas.TABLE + " s " +
-                        "ON s." + Subastas.PUBLICACION_ID +
-                        " = p." + Publicaciones.ID + " " +
-
-                        "WHERE p." + Publicaciones.ID + " = ?";
-
-        String[] argumentos = {
-                String.valueOf(publicacionId)
-        };
-
-        try (Cursor cursor = db.rawQuery(sql, argumentos)) {
-
-            if (!cursor.moveToFirst()) {
-                throw new IllegalArgumentException(
-                        "Publicación inexistente"
-                );
-            }
-
-            int vendedor = cursor.getInt(0);
-            String modalidad = cursor.getString(1);
-            String estadoPublicacion = cursor.getString(2);
-
-            if (vendedor == solicitante) {
-                throw new IllegalArgumentException(
-                        "No puedes escribirte a ti mismo"
-                );
-            }
-
-            if (Publicaciones.BORRADO.equals(estadoPublicacion)) {
-                throw new IllegalArgumentException(
-                        "Publicación eliminada"
-                );
-            }
-
-            if (Publicaciones.SUBASTA.equals(modalidad)) {
-
-                boolean sinFechaFin = cursor.isNull(3);
-
-                boolean noFinalizada = !sinFechaFin
-                        && System.currentTimeMillis()
-                        < cursor.getLong(3);
-
-                boolean cancelada = Subastas.CANCELADA.equals(
-                        cursor.getString(4)
-                );
-
-                if (sinFechaFin || noFinalizada || cancelada) {
-                    throw new IllegalArgumentException(
-                            "El chat estará disponible cuando " +
-                                    "finalice la subasta"
-                    );
-                }
-
-            } else if (!Publicaciones.ACTIVO.equals(estadoPublicacion)
-                    && !Publicaciones.VENDIDO.equals(estadoPublicacion)) {
-
-                throw new IllegalArgumentException(
-                        "La publicación no permite nuevas conversaciones"
-                );
-            }
+    private void validarInicio(SQLiteDatabase db, long publicacionId, int solicitante) {
+        if (!PermisosPublicacion.consultar(db, publicacionId, solicitante,
+                System.currentTimeMillis()).chat) {
+            throw new IllegalArgumentException("Chat disponible solo para vendedor y comprador de una compra confirmada");
         }
     }
 
@@ -220,12 +147,12 @@ public final class ChatRepository {
     // =====================================================
 
     /**
-     * Crea un chat local entre el interesado y el vendedor, o recupera el chat
-     * que ya existe para esa publicación y ese interesado. Valida las condiciones
+     * Crea un chat local entre el comprador confirmado y el vendedor, o recupera el chat
+     * que ya existe para esa operación. Cualquiera de ambos puede iniciarlo. Valida las condiciones
      * de acceso incluso cuando el chat ya existe.
      *
      * @param publicacionId ID de la publicación por la que se inicia el chat.
-     * @param interesado ID del usuario que quiere contactar al vendedor.
+     * @param interesado ID del comprador o vendedor que solicita el chat.
      * @return ID del chat creado o recuperado.
      * @throws IllegalArgumentException si el usuario no existe o la publicación no
      *         permite abrir el chat, por ejemplo, si la subasta aún no termina.
@@ -235,11 +162,14 @@ public final class ChatRepository {
     public long iniciar(long publicacionId, int interesado) {
 
         SQLiteDatabase db = helper.getWritableDatabase();
+        SubastaLifecycle.actualizar(db, System.currentTimeMillis());
 
         db.beginTransaction();
 
         try {
             validarInicio(db, publicacionId, interesado);
+            int comprador = PermisosPublicacion.consultar(db, publicacionId, interesado,
+                    System.currentTimeMillis()).comprador;
 
             int vendedor;
 
@@ -280,7 +210,7 @@ public final class ChatRepository {
             ContentValues valores = new ContentValues();
 
             valores.put(Chats.PUBLICACION_ID, publicacionId);
-            valores.put(Chats.COMPRADOR_ID, interesado);
+            valores.put(Chats.COMPRADOR_ID, comprador);
             valores.put(Chats.VENDEDOR_ID, vendedor);
             valores.put(Chats.CREADO, System.currentTimeMillis());
 
@@ -300,7 +230,7 @@ public final class ChatRepository {
 
             String[] argumentos = {
                     String.valueOf(publicacionId),
-                    String.valueOf(interesado)
+                    String.valueOf(comprador)
             };
 
             long chatId;
@@ -340,29 +270,22 @@ public final class ChatRepository {
      * @throws android.database.sqlite.SQLiteException si falla la consulta.
      */
     public boolean participante(long chatId, int usuario) {
+        SQLiteDatabase db = helper.getWritableDatabase();
+        SubastaLifecycle.actualizar(db, System.currentTimeMillis());
+        return autorizado(db, chatId, usuario);
+    }
 
-        SQLiteDatabase db = helper.getReadableDatabase();
-
-        String consulta =
-                "SELECT " + Chats.ID + " " +
-                        "FROM " + Chats.TABLE + " " +
-                        "WHERE " + Chats.ID + " = ? " +
-                        "AND (" +
-                        Chats.COMPRADOR_ID + " = ? OR " +
-                        Chats.VENDEDOR_ID + " = ?" +
-                        ")";
-
-        String[] argumentos = {
-                String.valueOf(chatId),
-                String.valueOf(usuario),
-                String.valueOf(usuario)
-        };
-
-        try (Cursor cursor = db.rawQuery(
-                consulta,
-                argumentos
-        )) {
-            return cursor.moveToFirst();
+    private boolean autorizado(SQLiteDatabase db, long chatId, int usuario) {
+        try (Cursor c = db.rawQuery(
+                "SELECT c.publicacion_id,c.comprador_id,c.vendedor_id FROM chats c " +
+                "JOIN compras o ON o.publicacion_id=c.publicacion_id " +
+                "AND o.comprador_id=c.comprador_id AND o.vendedor_id=c.vendedor_id AND o.status='CONFIRMADA' " +
+                "WHERE c.id=? AND (c.comprador_id=? OR c.vendedor_id=?)",
+                new String[]{"" + chatId, "" + usuario, "" + usuario})) {
+            if (!c.moveToFirst()) return false;
+            PermisosPublicacion permisos = PermisosPublicacion.consultar(
+                    db, c.getLong(0), usuario, System.currentTimeMillis());
+            return permisos.chat && permisos.comprador == c.getInt(1);
         }
     }
 
@@ -380,6 +303,7 @@ public final class ChatRepository {
      * @throws android.database.sqlite.SQLiteException si falla la consulta.
      */
     public String titulo(long chatId, int usuario) {
+        if (!participante(chatId, usuario)) throw new IllegalArgumentException("Chat no autorizado");
 
         SQLiteDatabase db = helper.getReadableDatabase();
 
@@ -449,7 +373,8 @@ public final class ChatRepository {
 
         List<Entrada> resultado = new ArrayList<>();
 
-        SQLiteDatabase db = helper.getReadableDatabase();
+        SQLiteDatabase db = helper.getWritableDatabase();
+        SubastaLifecycle.actualizar(db, System.currentTimeMillis());
 
         String consulta =
                 "SELECT " +
@@ -504,6 +429,7 @@ public final class ChatRepository {
                 argumentos
         )) {
             while (cursor.moveToNext()) {
+                if (!autorizado(db, cursor.getLong(0), usuario)) continue;
                 resultado.add(new Entrada(
                         cursor.getLong(0),
                         cursor.getString(1),
@@ -625,63 +551,8 @@ public final class ChatRepository {
         db.beginTransaction();
 
         try {
-            String consulta =
-                    "SELECT " +
-                            "c." + Chats.ID + ", " +
-                            "p." + Publicaciones.MODALIDAD + ", " +
-                            "s." + Subastas.FIN + ", " +
-                            "s." + Subastas.STATUS + " " +
-
-                            "FROM " + Chats.TABLE + " c " +
-
-                            "JOIN " + Publicaciones.TABLE + " p " +
-                            "ON p." + Publicaciones.ID +
-                            " = c." + Chats.PUBLICACION_ID + " " +
-
-                            "LEFT JOIN " + Subastas.TABLE + " s " +
-                            "ON s." + Subastas.PUBLICACION_ID +
-                            " = p." + Publicaciones.ID + " " +
-
-                            "WHERE c." + Chats.ID + " = ? " +
-                            "AND (c." + Chats.COMPRADOR_ID + " = ? " +
-                            "OR c." + Chats.VENDEDOR_ID + " = ?)";
-
-            String[] argumentos = {
-                    String.valueOf(chatId),
-                    String.valueOf(usuario),
-                    String.valueOf(usuario)
-            };
-
-            try (Cursor cursor = db.rawQuery(
-                    consulta,
-                    argumentos
-            )) {
-                if (!cursor.moveToFirst()) {
-                    throw new IllegalArgumentException(
-                            "Chat no autorizado"
-                    );
-                }
-
-                String modalidad = cursor.getString(1);
-
-                if (Publicaciones.SUBASTA.equals(modalidad)) {
-
-                    boolean sinFechaFin = cursor.isNull(2);
-
-                    boolean noFinalizada = !sinFechaFin
-                            && System.currentTimeMillis()
-                            < cursor.getLong(2);
-
-                    boolean cancelada = Subastas.CANCELADA.equals(
-                            cursor.getString(3)
-                    );
-
-                    if (sinFechaFin || noFinalizada || cancelada) {
-                        throw new IllegalArgumentException(
-                                "La subasta aún no ha finalizado"
-                        );
-                    }
-                }
+            if (!autorizado(db, chatId, usuario)) {
+                throw new IllegalArgumentException("Chat no autorizado para esta operación");
             }
 
             ContentValues valores = new ContentValues();

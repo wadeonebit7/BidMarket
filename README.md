@@ -25,10 +25,10 @@ La galería está preparada para mostrar el catálogo, el detalle de una publica
 ## Funciones principales
 
 - **Acceso.** Registro e inicio de sesión con correo y contraseña. También se puede entrar con Google y vincular la cuenta a un perfil local.
-- **Publicaciones.** Crear, editar, pausar y retirar publicaciones. Cada una tiene una categoría y entre 1 y 10 fotos tomadas con la cámara o seleccionadas de la galería. La primera foto de la lista se usa como portada.
-- **Venta directa.** El comprador puede registrar una compra al precio publicado. La publicación queda marcada como vendida.
+- **Publicaciones.** Crear, editar, pausar, reactivar y retirar publicaciones desde Mi espacio → Mis publicaciones. Allí también se consultan las vendidas y retiradas en modo de lectura. Cada publicación tiene una categoría y entre 1 y 10 fotos; la primera se usa como portada.
+- **Venta directa.** El comprador envía una solicitud al precio publicado. El vendedor la acepta o rechaza desde Mis publicaciones, y el comprador puede cancelarla mientras esté pendiente. Solo la aceptación registra una compra y marca la publicación como vendida. Mientras esté pendiente, no se admiten otras solicitudes ni cambios en la publicación. No se procesan pagos.
 - **Subastas.** Los compradores pueden hacer ofertas durante el plazo de la subasta. Una nueva puja debe alcanzar el precio inicial y superar la mayor oferta registrada.
-- **Chat y avisos.** El historial guarda conversaciones entre comprador y vendedor. En una subasta, el chat queda disponible después del cierre si la subasta no fue cancelada. Los avisos se consultan dentro de la app.
+- **Chat y avisos.** El chat privado queda disponible para el vendedor y el comprador después de confirmar la compra directa o adjudicar la subasta. No se admiten conversaciones previas a la compra; los chats antiguos de otros interesados quedan fuera del historial y del acceso. Los avisos se consultan dentro de la app.
 - **Mapa y sensores.** La publicación puede incluir coordenadas para mostrarlas en Google Maps. La pantalla del mapa también muestra las lecturas del acelerómetro si el dispositivo cuenta con ese sensor.
 
 > **Alcance actual.** Las publicaciones, las compras, las pujas, los chats y los avisos se guardan en SQLite en el dispositivo. El acceso con Google usa Firebase Authentication, pero eso no sincroniza los datos entre teléfonos. La app no procesa pagos ni envía notificaciones push.
@@ -73,7 +73,7 @@ BidMarket+ usa varias `Activities` para separar las pantallas de acceso, catálo
 ## Cómo probar el flujo principal
 
 1. Entra con una cuenta de vendedor. Crea una publicación de venta directa, toma una foto y guárdala como portada.
-2. Cierra sesión y entra con otra cuenta **en el mismo dispositivo**. Compra el producto y comprueba que la publicación quede vendida.
+2. Cierra sesión y entra con otra cuenta **en el mismo dispositivo**. Solicita la compra y comprueba que todavía no figure vendida. Vuelve a la cuenta del vendedor, abre Mi espacio → Mis publicaciones y acepta la solicitud. Comprueba que entonces quede vendida. Prueba también rechazar o cancelar una solicitud y enviar una nueva.
 3. Crea otra publicación como subasta. Desde otra cuenta, registra una oferta durante el plazo y comprueba que la app rechace una puja que no supere la mayor oferta.
 
 ## Seguridad

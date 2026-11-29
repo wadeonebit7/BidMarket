@@ -1,0 +1,50 @@
+package com.example.bidmarket.repositories;
+
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+
+/** Reglas compartidas por las pantallas y las operaciones de persistencia. */
+public final class PermisosPublicacion {
+    public final boolean editar, pausar, reactivar, borrar, comprar, pujar, chat;
+    public final int comprador;
+
+    public PermisosPublicacion(boolean cuentaActiva, boolean propietario, String estado,
+            String modalidad, String estadoSubasta, long inicio, long fin, long ahora,
+            boolean pendiente, boolean tienePujas, int comprador, boolean esComprador) {
+        this.comprador = comprador;
+        boolean vigente = "Activo".equals(estado) || "Pausado".equals(estado);
+        boolean subasta = "SUBASTA".equals(modalidad);
+        boolean enPlazo = ("ACTIVA".equals(estadoSubasta) || "PROGRAMADA".equals(estadoSubasta))
+                && ahora < fin;
+        editar = cuentaActiva && propietario && vigente && !pendiente && (!subasta || !tienePujas);
+        pausar = cuentaActiva && propietario && "Activo".equals(estado) && !pendiente;
+        reactivar = cuentaActiva && propietario && "Pausado".equals(estado) && !pendiente
+                && (!subasta || enPlazo);
+        borrar = cuentaActiva && propietario && vigente && !pendiente;
+        comprar = cuentaActiva && !propietario && "Activo".equals(estado)
+                && "VENTA".equals(modalidad) && !pendiente;
+        pujar = cuentaActiva && !propietario && "Activo".equals(estado) && subasta
+                && "ACTIVA".equals(estadoSubasta) && ahora >= inicio && ahora < fin;
+        chat = cuentaActiva && "Vendido".equals(estado) && comprador > 0
+                && (propietario || esComprador) && (!subasta
+                || ("FINALIZADA".equals(estadoSubasta) && ahora >= fin));
+    }
+
+    /** Consulta hechos dentro de la transacción del llamador, sin cambiar estados. */
+    public static PermisosPublicacion consultar(SQLiteDatabase db, long id, int usuario, long ahora) {
+        try (Cursor c = db.rawQuery(
+                "SELECT p.vendedor_id,p.status,p.modalidad,s.status,s.inicio_ms,s.fin_ms," +
+                "EXISTS(SELECT 1 FROM solicitudes_compra r WHERE r.publicacion_id=p.id AND r.status='PENDIENTE')," +
+                "EXISTS(SELECT 1 FROM pujas j WHERE j.subasta_id=s.id)," +
+                "COALESCE(o.comprador_id,0)," +
+                "EXISTS(SELECT 1 FROM usuarios u JOIN cuentas a ON a.id=u.cuentas_id WHERE u.id=? AND a.status='ACTIVE') " +
+                "FROM publicaciones p LEFT JOIN subastas s ON s.publicacion_id=p.id " +
+                "LEFT JOIN compras o ON o.publicacion_id=p.id AND o.status='CONFIRMADA' AND o.vendedor_id=p.vendedor_id " +
+                "WHERE p.id=?", new String[]{"" + usuario, "" + id})) {
+            if (!c.moveToFirst()) throw new IllegalArgumentException("Publicación inexistente");
+            return new PermisosPublicacion(c.getInt(9)==1, c.getInt(0)==usuario,
+                    c.getString(1), c.getString(2), c.getString(3), c.getLong(4), c.getLong(5),
+                    ahora, c.getInt(6)==1, c.getInt(7)==1, c.getInt(8), c.getInt(8)==usuario);
+        }
+    }
+}

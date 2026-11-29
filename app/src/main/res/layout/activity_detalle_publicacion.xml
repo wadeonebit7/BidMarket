@@ -127,6 +127,17 @@
        android:lineSpacingExtra="4dp"
        android:visibility="gone" />
 
+   <Button
+       android:id="@+id/btnFavoritoDetalle"
+       android:layout_width="match_parent"
+       android:layout_height="52dp"
+       android:layout_marginTop="14dp"
+       android:text="☆ Guardar publicación"
+       android:textAllCaps="false"
+       android:textColor="#FFFFFF"
+       android:backgroundTint="#344357"
+       android:visibility="gone" />
+
    <EditText
        android:id="@+id/etMontoPuja"
        android:layout_width="match_parent"
@@ -147,7 +158,7 @@
        android:layout_width="match_parent"
        android:layout_height="56dp"
        android:layout_marginTop="20dp"
-       android:text="Comprar producto"
+       android:text="Solicitar compra"
        android:textAllCaps="false"
        android:textStyle="bold"
        android:textColor="#171E29"
@@ -205,16 +216,6 @@
         android:visibility="gone" />
 
     <Button
-        android:id="@+id/btnVendido"
-        android:layout_width="match_parent"
-        android:layout_height="52dp"
-        android:text="Marcar como vendido"
-        android:textAllCaps="false"
-        android:textColor="#FFFFFF"
-        android:backgroundTint="#344357"
-        android:visibility="gone" />
-
-    <Button
         android:id="@+id/btnEliminar"
         android:layout_width="match_parent"
         android:layout_height="52dp"
@@ -225,6 +226,41 @@
         android:visibility="gone" />
 
    </LinearLayout>
+
+   <TextView
+       android:id="@+id/detSolicitudCompra"
+       android:layout_width="match_parent"
+       android:layout_height="wrap_content"
+       android:layout_marginTop="16dp"
+       android:textColor="#E2E8F0"
+       android:visibility="gone" />
+   <Button
+       android:id="@+id/btnAceptarCompra"
+       android:layout_width="match_parent"
+       android:layout_height="52dp"
+       android:text="Aceptar compra"
+       android:textAllCaps="false"
+       android:textColor="#171E29"
+       android:backgroundTint="#FFFFFF"
+       android:visibility="gone" />
+   <Button
+       android:id="@+id/btnRechazarCompra"
+       android:layout_width="match_parent"
+       android:layout_height="52dp"
+       android:text="Rechazar solicitud"
+       android:textAllCaps="false"
+       android:textColor="#FFFFFF"
+       android:backgroundTint="#344357"
+       android:visibility="gone" />
+   <Button
+       android:id="@+id/btnCancelarCompra"
+       android:layout_width="match_parent"
+       android:layout_height="52dp"
+       android:text="Cancelar solicitud"
+       android:textAllCaps="false"
+       android:textColor="#FFFFFF"
+       android:backgroundTint="#344357"
+       android:visibility="gone" />
 
    <!-- Compartir -->
    <Button
