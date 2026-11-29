@@ -196,7 +196,7 @@ public class DetallePublicacionActivity extends SesionActivity {
             if(!c.moveToFirst()){runOnUiThread(this::finish);return;}
             int vendedor=c.getInt(1);propietario=vendedor==usuarioId;
             String title=c.getString(3),description=c.getString(4),location=c.getString(8),status=c.getString(7),mode=c.getString(11),image=c.getString(12);
-            double precio=c.getDouble(5);long[] auction=repo.estadoSubasta(pubId);
+            long precio=c.getLong(5);long[] auction=repo.estadoSubasta(pubId);
             String estadoSubasta=repo.estadoActualSubasta(pubId);
             PermisosPublicacion acciones=repo.permisos(pubId,usuarioId);
             java.util.List<String> imagenes = new ImagenesRepository(this).listar(pubId);
@@ -215,7 +215,7 @@ public class DetallePublicacionActivity extends SesionActivity {
                 estadoPublicacion=status;
                 titulo=title;((TextView)findViewById(R.id.detTitulo)).setText(title);
                 ((TextView)findViewById(R.id.detDescripcion)).setText(description);
-                ((TextView)findViewById(R.id.detPrecio)).setText("CLP $"+String.format(java.util.Locale.getDefault(),"%,.0f",precio));
+                ((TextView)findViewById(R.id.detPrecio)).setText("CLP $"+com.example.bidmarket.utils.MontoClp.formatear(precio));
                 ((TextView)findViewById(R.id.detUbicacion)).setText(location+" · "+status);
                 fotosDetalle.clear();fotosDetalle.addAll(imagenes);fotoActual=0;dibujarFoto();
                 boolean editable=acciones.editar;
@@ -260,7 +260,7 @@ public class DetallePublicacionActivity extends SesionActivity {
      * recarga el detalle para mostrar los datos actualizados.
      */
     private void pujar(){String valor=((EditText)findViewById(R.id.etMontoPuja)).getText().toString().trim();long monto;
-        try{monto=Long.parseLong(valor);}catch(Exception e){mensaje("Ingresa un monto entero en CLP");return;}
+        try{monto=com.example.bidmarket.utils.MontoClp.interpretar(valor);}catch(Exception e){mensaje("Ingresa un monto entero en CLP");return;}
         io.execute(()->{try{repo.ofertar(pubId,usuarioId,monto);runOnUiThread(()->{mensaje("Oferta registrada");cargar();});}
             catch(Exception e){runOnUiThread(()->mensaje(e.getMessage()));}});
     }

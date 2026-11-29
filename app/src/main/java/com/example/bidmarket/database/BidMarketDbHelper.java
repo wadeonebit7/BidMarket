@@ -1,7 +1,6 @@
 package com.example.bidmarket.database;
 
 import android.content.Context;
-import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 
@@ -21,7 +20,7 @@ import com.example.bidmarket.database.BidMarketContract.AuthIdentities;
 
 /**
  * Administra el esquema SQLite de BidMarket+. Crea las tablas, restricciones
- * e índices, carga las categorías iniciales y aplica las migraciones necesarias.
+ * e índices, carga las categorías iniciales y recrea el esquema al adoptar v9.
  * Usa los nombres de tablas y columnas definidos en {@link BidMarketContract}.
  */
 public final class BidMarketDbHelper extends SQLiteOpenHelper {
@@ -33,7 +32,8 @@ public final class BidMarketDbHelper extends SQLiteOpenHelper {
     /**
      * Versión del esquema que usa la aplicación.
      */
-    public static final int DATABASE_VERSION = 7;
+    public static final int DATABASE_VERSION = 9;
+    private static final String AHORA_MS="(CAST(strftime('%s','now') AS INTEGER)*1000 + CAST(substr(strftime('%f','now'),4,3) AS INTEGER))";
 
     /**
      * Prepara el acceso a la base de datos local con su nombre y versión.
@@ -82,7 +82,6 @@ public final class BidMarketDbHelper extends SQLiteOpenHelper {
         crearTablasVentasYSubastas(db);
         crearTablasChat(db);
         crearTablaIdentidades(db);
-        crearSolicitudesCompra(db);
 
         crearIndicesPublicaciones(db);
         insertarCategorias(db);
@@ -109,8 +108,9 @@ public final class BidMarketDbHelper extends SQLiteOpenHelper {
                         Cuentas.USER_NAME + " TEXT NOT NULL UNIQUE, " +
                         Cuentas.EMAIL + " TEXT NOT NULL COLLATE NOCASE UNIQUE, " +
                         Cuentas.PASSWORD_HASH + " TEXT NOT NULL, " +
-                        Cuentas.CREATE_AT + " TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, " +
-                        Cuentas.DELETE_AT + " TEXT" +
+                        Cuentas.LOCAL_PASSWORD_ENABLED + " INTEGER NOT NULL DEFAULT 1 CHECK(local_password_enabled IN (0,1)), " +
+                        Cuentas.CREATE_AT + " INTEGER NOT NULL DEFAULT "+AHORA_MS+", " +
+                        Cuentas.DELETE_AT + " INTEGER" +
                         ")";
 
         db.execSQL(sql);
@@ -183,8 +183,7 @@ public final class BidMarketDbHelper extends SQLiteOpenHelper {
                         Publicaciones.DESCRIPTION + " TEXT, " +
 
                         Publicaciones.PRICE +
-                        " REAL NOT NULL CHECK(" +
-                        Publicaciones.PRICE + " > 0), " +
+                        " INTEGER NOT NULL CHECK(typeof(price_clp)='integer' AND price_clp BETWEEN 1 AND 1000000000000), " +
 
                         Publicaciones.CURRENCY +
                         " TEXT NOT NULL DEFAULT '" +
@@ -216,12 +215,12 @@ public final class BidMarketDbHelper extends SQLiteOpenHelper {
                         Publicaciones.VIEWS_COUNT +
                         " INTEGER NOT NULL DEFAULT 0, " +
 
-                        Publicaciones.UPDATE_AT + " TEXT, " +
+                        Publicaciones.UPDATE_AT + " INTEGER, " +
 
                         Publicaciones.CREATE_AT +
-                        " TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, " +
+                        " INTEGER NOT NULL DEFAULT "+AHORA_MS+", " +
 
-                        Publicaciones.DELETE_AT + " TEXT, " +
+                        Publicaciones.DELETE_AT + " INTEGER, " +
 
                         Publicaciones.MODALIDAD +
                         " TEXT NOT NULL DEFAULT '" +
@@ -287,7 +286,7 @@ public final class BidMarketDbHelper extends SQLiteOpenHelper {
                         "(" + Publicaciones.ID + ") ON DELETE CASCADE, " +
 
                         Favoritos.SAVE_AT +
-                        " TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, " +
+                        " INTEGER NOT NULL DEFAULT "+AHORA_MS+", " +
 
                         "PRIMARY KEY(" +
                         Favoritos.USUARIO_ID + "," +
@@ -341,7 +340,7 @@ public final class BidMarketDbHelper extends SQLiteOpenHelper {
 
                         Subastas.MINIMO +
                         " INTEGER NOT NULL CHECK(" +
-                        Subastas.MINIMO + " > 0), " +
+                        "typeof(precio_inicial_clp)='integer' AND precio_inicial_clp BETWEEN 1 AND 1000000000000), " +
 
                         Subastas.STATUS +
                         " TEXT NOT NULL DEFAULT '" +
@@ -385,7 +384,7 @@ public final class BidMarketDbHelper extends SQLiteOpenHelper {
 
                         Pujas.MONTO +
                         " INTEGER NOT NULL CHECK(" +
-                        Pujas.MONTO + " > 0), " +
+                        "typeof(monto_clp)='integer' AND monto_clp BETWEEN 1 AND 1000000000000), " +
 
                         Pujas.FECHA + " INTEGER NOT NULL" +
 
@@ -442,8 +441,7 @@ public final class BidMarketDbHelper extends SQLiteOpenHelper {
                         Usuarios.TABLE + "(" + Usuarios.ID + "), " +
 
                         Compras.PRECIO_ACORDADO +
-                        " REAL NOT NULL CHECK(" +
-                        Compras.PRECIO_ACORDADO + " > 0), " +
+                        " INTEGER NOT NULL CHECK(typeof(precio_acordado_clp)='integer' AND precio_acordado_clp BETWEEN 1 AND 1000000000000), " +
 
                         Compras.FECHA + " INTEGER NOT NULL, " +
 
@@ -513,7 +511,7 @@ public final class BidMarketDbHelper extends SQLiteOpenHelper {
     /**
      * Crea la tabla de conversaciones entre comprador y vendedor asociadas a una
      * publicación.
-     *
+q     *
      * @param db base de datos donde se aplica el cambio.
      */
     private void crearChats(SQLiteDatabase db) {
@@ -731,128 +729,26 @@ public final class BidMarketDbHelper extends SQLiteOpenHelper {
         }
     }
 
-    // =====================================================
-    // MIGRACIONES
-    // =====================================================
-
     /**
-     * Aplica los cambios pendientes según la versión instalada, sin recrear toda
-     * la base de datos. La versión 2 incorpora la modalidad de venta, las subastas,
-     * las pujas, las compras y los avisos. La versión 3 agrega chats y mensajes.
-     * La versión 4 agrega las identidades de los proveedores de acceso.
-     *
-     * @param db base de datos existente que se va a actualizar.
-     * @param oldVersion versión del esquema instalada antes de la actualización.
-     * @param newVersion versión de destino solicitada por Android.
-     * @throws android.database.sqlite.SQLiteException si falla alguna operación de la migración.
+     * Reinicio único autorizado para adoptar el esquema definitivo v9.
+     * Borra todos los registros locales al actualizar desde versiones anteriores.
+     * Los cambios futuros de versión requieren una decisión explícita de migración.
      */
     @Override
-    public void onUpgrade(
-            SQLiteDatabase db,
-            int oldVersion,
-            int newVersion
-    ) {
-
-        if (oldVersion < 2) {
-
-            String sql =
-                    "ALTER TABLE " + Publicaciones.TABLE +
-                            " ADD COLUMN " + Publicaciones.MODALIDAD +
-                            " TEXT NOT NULL DEFAULT '" +
-                            Publicaciones.VENTA + "' CHECK(" +
-                            Publicaciones.MODALIDAD + " IN ('" +
-                            Publicaciones.VENTA + "','" +
-                            Publicaciones.SUBASTA + "'))";
-
-            db.execSQL(sql);
-
-            crearTablasVentasYSubastas(db);
-            insertarCategorias(db);
+    public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+        if (oldVersion >= 9 || newVersion < 9) {
+            throw new android.database.sqlite.SQLiteException(
+                    "El cambio de esquema requiere una migración explícita");
         }
-        if (oldVersion < 3) {
-            crearTablasChat(db);
+        String[] tablas = {
+                "mensajes", "chats", "pujas", "compras", "notificaciones",
+                "solicitudes_compra", "favoritos", "imagenes", "subastas",
+                "auth_identities", "publicaciones", "categorias", "usuarios",
+                "cuentas", "valores_originales_v8"
+        };
+        for (String tabla : tablas) {
+            db.execSQL("DROP TABLE IF EXISTS " + tabla);
         }
-
-        if (oldVersion < 4) {
-            crearTablaIdentidades(db);
-        }
-        if (oldVersion < 5) {
-            crearSolicitudesCompra(db);
-        }
-        if (oldVersion < 6 && newVersion >= 6) {
-            db.execSQL("ALTER TABLE usuarios ADD COLUMN description TEXT NOT NULL DEFAULT ''");
-        }
-        if (oldVersion < 7 && newVersion >= 7 && oldVersion >= 3) {
-            db.execSQL("ALTER TABLE chats ADD COLUMN lectura_comprador INTEGER NOT NULL DEFAULT 0");
-            db.execSQL("ALTER TABLE chats ADD COLUMN lectura_vendedor INTEGER NOT NULL DEFAULT 0");
-        }
-    }
-
-    /** Conserva el historial de solicitudes sin alterar las compras ya confirmadas. */
-    private void crearSolicitudesCompra(SQLiteDatabase db) {
-        db.execSQL("CREATE TABLE solicitudes_compra (" +
-                "id INTEGER PRIMARY KEY AUTOINCREMENT," +
-                "publicacion_id INTEGER NOT NULL REFERENCES publicaciones(id)," +
-                "comprador_id INTEGER NOT NULL REFERENCES usuarios(id)," +
-                "precio REAL NOT NULL CHECK(precio>0)," +
-                "fecha_ms INTEGER NOT NULL," +
-                "status TEXT NOT NULL DEFAULT 'PENDIENTE' " +
-                "CHECK(status IN ('PENDIENTE','ACEPTADA','RECHAZADA','CANCELADA')))");
-        db.execSQL("CREATE UNIQUE INDEX solicitud_pendiente_publicacion " +
-                "ON solicitudes_compra(publicacion_id) WHERE status='PENDIENTE'");
-    }
-
-    // =====================================================
-    // UTILIDAD DE INSPECCIÓN DEL ESQUEMA
-    // =====================================================
-
-    /**
-     * Consulta el esquema de una tabla para comprobar si contiene una columna
-     * con el nombre exacto indicado.
-     *
-     * @param db base de datos que se quiere consultar.
-     * @param tabla nombre de la tabla.
-     * @param columna nombre de la columna, respetando mayúsculas y minúsculas.
-     * @return {@code true} si la columna existe, o {@code false} si no se encuentra.
-     * @throws IllegalArgumentException si un nombre es nulo o no cumple el
-     *         formato admitido. Debe empezar con una letra de A a Z o guion bajo
-     *         y después solo puede contener letras de A a Z, dígitos o guiones bajos.
-     * @throws android.database.sqlite.SQLiteException si falla la consulta del esquema.
-     */
-    public boolean existeColumna(
-            SQLiteDatabase db,
-            String tabla,
-            String columna
-    ) {
-
-        if (tabla == null
-                || columna == null
-                || !tabla.matches("[A-Za-z_][A-Za-z0-9_]*")
-                || !columna.matches("[A-Za-z_][A-Za-z0-9_]*")) {
-
-            throw new IllegalArgumentException(
-                    "Identificador de tabla o columna inválido"
-            );
-        }
-
-        String sql = "PRAGMA table_info(" + tabla + ")";
-
-        try (Cursor cursor = db.rawQuery(sql, null)) {
-
-            int indiceNombre = cursor.getColumnIndexOrThrow(
-                    "name"
-            );
-
-            while (cursor.moveToNext()) {
-
-                if (columna.equals(
-                        cursor.getString(indiceNombre)
-                )) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
+        onCreate(db);
     }
 }

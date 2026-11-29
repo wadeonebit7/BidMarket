@@ -31,8 +31,8 @@ public final class SubastaLifecycle {
                     int ganador = -1;
                     long monto = 0;
                     try (Cursor puja = db.rawQuery(
-                            "SELECT postor_id, monto FROM pujas WHERE subasta_id=? " +
-                            "ORDER BY monto DESC, fecha_ms ASC, id ASC LIMIT 1",
+                            "SELECT postor_id, monto_clp FROM pujas WHERE subasta_id=? " +
+                            "ORDER BY monto_clp DESC, fecha_ms ASC, id ASC LIMIT 1",
                             new String[]{String.valueOf(subasta)})) {
                         if (puja.moveToFirst()) {
                             ganador = puja.getInt(0);
@@ -42,7 +42,7 @@ public final class SubastaLifecycle {
                     ContentValues publicacionValores = new ContentValues();
                     publicacionValores.put(Publicaciones.STATUS,
                             ganador > 0 ? Publicaciones.VENDIDO : Publicaciones.PAUSADO);
-                    publicacionValores.put(Publicaciones.UPDATE_AT, ahora / 1000);
+                    publicacionValores.put(Publicaciones.UPDATE_AT, ahora);
                     db.update(Publicaciones.TABLE, publicacionValores, "id=?",
                             new String[]{String.valueOf(publicacion)});
 

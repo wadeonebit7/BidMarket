@@ -117,6 +117,8 @@ public final class GoogleAccountRepository {
             cuenta.put(Cuentas.USER_NAME, usuario);
             cuenta.put(Cuentas.EMAIL, correo);
             cuenta.put(Cuentas.PASSWORD_HASH, hash);
+            cuenta.put(Cuentas.LOCAL_PASSWORD_ENABLED,0);
+            cuenta.put(Cuentas.CREATE_AT,System.currentTimeMillis());
             long cuentaId = db.insertOrThrow(Cuentas.TABLE, null, cuenta);
 
             ContentValues perfil = new ContentValues();
@@ -177,6 +179,42 @@ public final class GoogleAccountRepository {
                     cursor.getColumnIndexOrThrow(AuthIdentities.USUARIO_ID)
             );
         }
+    }
+
+    public boolean existeCuenta(String correoVerificado){
+        return existe(helper.getReadableDatabase(),Cuentas.TABLE,Cuentas.ID,
+                Cuentas.EMAIL+" = ? COLLATE NOCASE",requerido(correoVerificado,"Falta el correo de Google"));
+    }
+
+    /** Requiere el correo verificado de Firebase y la contraseña local; jamás reemplaza otra identidad. */
+    public int vincular(String firebaseUid,String correoVerificado,String password){
+        validarUid(firebaseUid);
+        String correo=requerido(correoVerificado,"Falta el correo verificado");
+        SQLiteDatabase db=helper.getWritableDatabase();db.beginTransaction();
+        try{
+            int usuario;String hash,estado;boolean local;
+            try(Cursor c=db.rawQuery("SELECT u.id,c.password_hash,c.status,c.local_password_enabled " +
+                    "FROM cuentas c JOIN usuarios u ON u.cuentas_id=c.id WHERE c.email=? COLLATE NOCASE",
+                    new String[]{correo})){
+                if(!c.moveToFirst())throw new IllegalArgumentException("Cuenta o contraseña incorrecta");
+                usuario=c.getInt(0);hash=c.getString(1);estado=c.getString(2);local=c.getInt(3)==1;
+            }
+            if(!Cuentas.ACTIVE.equals(estado)||!local||password==null||!SecurityUtils.verificar(password,hash))
+                throw new IllegalArgumentException("Cuenta o contraseña incorrecta");
+            Integer asociado=buscarPerfil(db,firebaseUid);
+            if(asociado!=null&&asociado!=usuario)throw new IllegalStateException("Google ya está vinculado a otro perfil");
+            try(Cursor c=db.rawQuery("SELECT provider_uid FROM auth_identities WHERE usuario_id=? AND provider='GOOGLE'",
+                    new String[]{""+usuario})){
+                if(c.moveToFirst()){
+                    if(!firebaseUid.equals(c.getString(0)))throw new IllegalStateException("La cuenta ya tiene otra identidad Google");
+                    db.setTransactionSuccessful();return usuario;
+                }
+            }
+            ContentValues identidad=new ContentValues();identidad.put(AuthIdentities.USUARIO_ID,usuario);
+            identidad.put(AuthIdentities.PROVIDER,AuthIdentities.GOOGLE);identidad.put(AuthIdentities.PROVIDER_UID,firebaseUid);
+            db.insertOrThrow(AuthIdentities.TABLE,null,identidad);
+            db.setTransactionSuccessful();return usuario;
+        }finally{db.endTransaction();}
     }
 
     /**

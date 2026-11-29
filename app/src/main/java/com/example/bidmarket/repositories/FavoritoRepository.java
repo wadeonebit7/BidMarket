@@ -78,6 +78,7 @@ public final class FavoritoRepository {
             ContentValues valores = new ContentValues();
             valores.put(Favoritos.USUARIO_ID, usuarioId);
             valores.put(Favoritos.PUBLICACION_ID, publicacionId);
+            valores.put(Favoritos.SAVE_AT,System.currentTimeMillis());
             db.insertOrThrow(Favoritos.TABLE, null, valores);
             db.setTransactionSuccessful();
             return true;
@@ -109,7 +110,7 @@ public final class FavoritoRepository {
         })) {
             while (cursor.moveToNext()) {
                 resultado.add(new Publicacion(
-                        cursor.getInt(0), cursor.getString(1), cursor.getDouble(2),
+                        cursor.getInt(0), cursor.getString(1), cursor.getLong(2),
                         cursor.getString(3), cursor.getString(4), cursor.getString(5),
                         cursor.getString(6), cursor.getInt(7), cursor.getString(8), true
                 ));

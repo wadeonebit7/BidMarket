@@ -6,7 +6,7 @@ package com.example.bidmarket.models;
 public class Publicacion {
     private int id;
     private String titulo;
-    private double precio;
+    private long precio;
     private String moneda;
     private String condicion;
     private String modalidad;
@@ -26,11 +26,11 @@ public class Publicacion {
      * @param imageUrl ruta o URL de la imagen de portada, o {@code null} si no hay imagen.
      * @param modalidad modalidad de la publicación, como venta directa o subasta.
      */
-    public Publicacion(int id, String titulo, double precio, String moneda, String condicion, String imageUrl, String modalidad) {
+    public Publicacion(int id, String titulo, long precio, String moneda, String condicion, String imageUrl, String modalidad) {
         this(id, titulo, precio, moneda, condicion, imageUrl, modalidad, -1, null, false);
     }
 
-    public Publicacion(int id, String titulo, double precio, String moneda,
+    public Publicacion(int id, String titulo, long precio, String moneda,
                        String condicion, String imageUrl, String modalidad,
                        int vendedorId, String estado, boolean favorita) {
         this.id = id;
@@ -63,7 +63,7 @@ public class Publicacion {
      *
      * @return precio en la moneda de la publicación.
      */
-    public double getPrecio() { return precio; }
+    public long getPrecio() { return precio; }
     /**
      * Indica en qué moneda se expresa el precio.
      *

@@ -11,7 +11,6 @@ import com.example.bidmarket.database.BidMarketContract.Publicaciones;
 import com.example.bidmarket.database.BidMarketContract.Imagenes;
 import com.example.bidmarket.database.BidMarketContract.Subastas;
 import com.example.bidmarket.database.BidMarketContract.Pujas;
-import com.example.bidmarket.database.BidMarketContract.Compras;
 import com.example.bidmarket.database.BidMarketContract.Notificaciones;
 import com.example.bidmarket.database.BidMarketContract.Favoritos;
 import com.example.bidmarket.models.Publicacion;
@@ -187,7 +186,7 @@ public class PublicacionRepository {
                 Publicacion publicacion = new Publicacion(
                         cursor.getInt(0),
                         cursor.getString(1),
-                        cursor.getDouble(2),
+                        cursor.getLong(2),
                         cursor.getString(3),
                         cursor.getString(4),
                         cursor.getString(5),
@@ -229,7 +228,7 @@ public class PublicacionRepository {
         })) {
             while (cursor.moveToNext()) {
                 resultado.add(new Publicacion(
-                        cursor.getInt(0), cursor.getString(1), cursor.getDouble(2),
+                        cursor.getInt(0), cursor.getString(1), cursor.getLong(2),
                         cursor.getString(3), cursor.getString(4), cursor.getString(5),
                         cursor.getString(6), cursor.getInt(7), cursor.getString(8), false
                 ));
@@ -325,7 +324,7 @@ public class PublicacionRepository {
             long categoriaId,
             String titulo,
             String descripcion,
-            double precio,
+            long precio,
             String condicion,
             String ubicacion,
             String imagen,
@@ -338,6 +337,7 @@ public class PublicacionRepository {
     ) {
 
         actualizarSubastas();
+        com.example.bidmarket.utils.MontoClp.validar(precio);
         if (precio <= 0
                 || titulo == null
                 || titulo.trim().isEmpty()
@@ -403,10 +403,10 @@ public class PublicacionRepository {
                             : Publicaciones.VENTA
             );
 
-            // Se conserva el formato usado por el código original.
+            // Milisegundos desde Unix UTC, igual que compras, pujas y mensajes.
             valores.put(
                     Publicaciones.UPDATE_AT,
-                    System.currentTimeMillis() / 1000
+                    System.currentTimeMillis()
             );
 
             if (lat != null && lon != null) {
@@ -418,6 +418,7 @@ public class PublicacionRepository {
 
             if (id == 0) {
 
+                valores.put(Publicaciones.CREATE_AT,System.currentTimeMillis());
                 valores.put(
                         Publicaciones.STATUS,
                         Publicaciones.ACTIVO
@@ -559,7 +560,7 @@ public class PublicacionRepository {
 
                 subastaValores.put(
                         Subastas.MINIMO,
-                        (long) Math.ceil(precio)
+                        precio
                 );
 
                 subastaValores.put(
@@ -681,7 +682,7 @@ public class PublicacionRepository {
 
         ContentValues valores = new ContentValues();
 
-        long ahora = System.currentTimeMillis() / 1000;
+        long ahora = System.currentTimeMillis();
 
         valores.put(Publicaciones.STATUS, estado);
         valores.put(Publicaciones.UPDATE_AT, ahora);
@@ -743,6 +744,7 @@ public class PublicacionRepository {
             long monto
     ) {
         actualizarSubastas();
+        com.example.bidmarket.utils.MontoClp.validar(monto);
 
         SQLiteDatabase db = helper.getWritableDatabase();
 
@@ -903,23 +905,6 @@ public class PublicacionRepository {
         } finally {
             db.endTransaction();
         }
-    }
-
-    // =====================================================
-    // REGISTRAR COMPRA LOCAL
-    // =====================================================
-
-    /**
-     * Operación anterior deshabilitada. Las ventas directas se coordinan por chat.
-     *
-     * @param pubId ID de la publicación que se quiere comprar.
-     * @param comprador ID del usuario que realiza la compra.
-     * @throws IllegalArgumentException si la publicación no está disponible para
-     *         venta directa o si el comprador es el vendedor.
-     * @throws android.database.sqlite.SQLiteException si falla una operación de SQLite.
-     */
-    public void comprar(long pubId, int comprador) {
-        throw new IllegalArgumentException("Contacta al vendedor mediante el chat de la publicación");
     }
 
     // =====================================================

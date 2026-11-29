@@ -15,10 +15,10 @@ public final class PerfilRepository {
     public static final class Perfil {
         public final long cuenta;
         public final String nombre, usuario, descripcion, foto, correo;
-        public final boolean google;
+        public final boolean google,permiteClave;
         Perfil(Cursor c){
             cuenta=c.getLong(0); nombre=c.getString(1); usuario=c.getString(2);
-            descripcion=c.getString(3); foto=c.getString(4); correo=c.getString(5); google=c.getInt(6)==1;
+            descripcion=c.getString(3); foto=c.getString(4); correo=c.getString(5); google=c.getInt(6)==1;permiteClave=c.getInt(7)==1;
         }
     }
     public Perfil obtener(int usuario){
@@ -27,7 +27,7 @@ public final class PerfilRepository {
     private Perfil obtener(SQLiteDatabase db,int usuario){
         try(Cursor c=db.rawQuery(
                 "SELECT c.id,u.name,u.user_name,u.description,u.profile_picture_url,c.email," +
-                "EXISTS(SELECT 1 FROM auth_identities a WHERE a.usuario_id=u.id AND a.provider='GOOGLE') " +
+                "EXISTS(SELECT 1 FROM auth_identities a WHERE a.usuario_id=u.id AND a.provider='GOOGLE'),c.local_password_enabled " +
                 "FROM usuarios u JOIN cuentas c ON c.id=u.cuentas_id WHERE u.id=? AND c.status='ACTIVE'",
                 new String[]{""+usuario})){
             if(!c.moveToFirst()) throw new IllegalArgumentException("La cuenta no está activa");
@@ -83,7 +83,7 @@ public final class PerfilRepository {
         db.beginTransaction();
         try{
             Perfil perfil=obtener(db,usuario);
-            if(perfil.google) throw new IllegalArgumentException("La contraseña de esta cuenta se administra en Google");
+            if(!perfil.permiteClave) throw new IllegalArgumentException("La contraseña de esta cuenta se administra en Google");
             String hash;
             try(Cursor c=db.rawQuery("SELECT password_hash FROM cuentas WHERE id=?",new String[]{""+perfil.cuenta})){
                 if(!c.moveToFirst()) throw new IllegalArgumentException("Cuenta inexistente");

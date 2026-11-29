@@ -63,14 +63,15 @@ public final class BidMarketContract {
          * Columna con el hash de la contraseña.
          */
         public static final String PASSWORD_HASH = "password_hash";
+        public static final String LOCAL_PASSWORD_ENABLED = "local_password_enabled";
         /**
          * Columna con la fecha de creación.
          */
-        public static final String CREATE_AT = "create_at";
+        public static final String CREATE_AT = "create_at_ms";
         /**
          * Columna con la fecha de eliminación.
          */
-        public static final String DELETE_AT = "delete_at";
+        public static final String DELETE_AT = "delete_at_ms";
 
         // Estados admitidos
         /**
@@ -205,7 +206,7 @@ public final class BidMarketContract {
         /**
          * Columna con el precio publicado.
          */
-        public static final String PRICE = "price";
+        public static final String PRICE = "price_clp";
         /**
          * Columna con el código de la moneda.
          */
@@ -237,15 +238,15 @@ public final class BidMarketContract {
         /**
          * Columna con la fecha de actualización.
          */
-        public static final String UPDATE_AT = "update_at";
+        public static final String UPDATE_AT = "update_at_ms";
         /**
          * Columna con la fecha de creación.
          */
-        public static final String CREATE_AT = "create_at";
+        public static final String CREATE_AT = "create_at_ms";
         /**
          * Columna con la fecha de eliminación.
          */
-        public static final String DELETE_AT = "delete_at";
+        public static final String DELETE_AT = "delete_at_ms";
         /**
          * Columna que distingue una venta directa de una subasta.
          */
@@ -400,7 +401,7 @@ public final class BidMarketContract {
         /**
          * Columna con la fecha en que se guardó el favorito.
          */
-        public static final String SAVE_AT = "save_at";
+        public static final String SAVE_AT = "save_at_ms";
     }
 
     // =====================================================
@@ -441,7 +442,7 @@ public final class BidMarketContract {
         /**
          * Columna con el precio inicial de la subasta.
          */
-        public static final String MINIMO = "precio_inicial";
+        public static final String MINIMO = "precio_inicial_clp";
         /**
          * Columna con el estado del registro.
          */
@@ -500,7 +501,7 @@ public final class BidMarketContract {
         /**
          * Columna con el monto de la puja.
          */
-        public static final String MONTO = "monto";
+        public static final String MONTO = "monto_clp";
         /**
          * Columna con la fecha del registro en milisegundos.
          */
@@ -551,7 +552,7 @@ public final class BidMarketContract {
         /**
          * Columna con el precio acordado para la compra.
          */
-        public static final String PRECIO_ACORDADO = "precio_acordado";
+        public static final String PRECIO_ACORDADO = "precio_acordado_clp";
         /**
          * Columna con la fecha del registro en milisegundos.
          */

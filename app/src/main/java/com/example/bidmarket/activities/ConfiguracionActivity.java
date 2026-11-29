@@ -28,7 +28,7 @@ public final class ConfiguracionActivity extends SesionActivity {
     private final ExecutorService io=Executors.newSingleThreadExecutor();
     private PerfilRepository repo;
     private int usuario;
-    private TextView correo,proveedor;
+    private TextView correo,proveedor,ayudaClave;
     private EditText actual,nueva,repetida;
     private MaterialButton cambiarClave;
     private LinearLayout cuenta,claves;
@@ -58,6 +58,7 @@ public final class ConfiguracionActivity extends SesionActivity {
         correo=texto(cuenta,"Cargando correo…");
         proveedor=texto(cuenta,"");
         claves=columna();
+        ayudaClave=texto(claves,"");
         actual=campo(claves,"Contraseña actual");
         nueva=campo(claves,"Nueva contraseña");
         repetida=campo(claves,"Repite la nueva contraseña");
@@ -80,7 +81,10 @@ public final class ConfiguracionActivity extends SesionActivity {
             try{
                 PerfilRepository.Perfil perfil=repo.obtener(usuario);
                 enPantalla(()->{
-                    google=perfil.google;
+                    google=!perfil.permiteClave;
+                    ayudaClave.setText(google?"La contraseña de Google se administra desde tu cuenta Google."
+                            :perfil.google?"Este cambio afecta solo a tu contraseña de BidMarket; tu acceso con Google seguirá disponible."
+                            :"Confirma tu contraseña actual y escribe dos veces la nueva contraseña.");
                     correo.setText("Correo electrónico\n"+perfil.correo);
                     proveedor.setText("Inicio de sesión\n"+("GOOGLE".equals(getSharedPreferences(
                             "MisPreferencias",MODE_PRIVATE).getString("auth_provider",""))?"Google":"BidMarket"));

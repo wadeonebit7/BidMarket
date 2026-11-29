@@ -42,7 +42,7 @@ public final class AuthRepository {
                 ", c." + Cuentas.PASSWORD_HASH + ", c." + Cuentas.STATUS +
                 " FROM " + Cuentas.TABLE + " c JOIN " + Usuarios.TABLE + " u" +
                 " ON u." + Usuarios.CUENTA_ID + " = c." + Cuentas.ID +
-                " WHERE c." + Cuentas.EMAIL + " = ? COLLATE NOCASE";
+                " WHERE c." + Cuentas.EMAIL + " = ? COLLATE NOCASE AND c.local_password_enabled=1";
 
         int perfilId;
         long cuentaId;
@@ -96,6 +96,7 @@ public final class AuthRepository {
             cuenta.put(Cuentas.USER_NAME, usuario);
             cuenta.put(Cuentas.EMAIL, correo);
             cuenta.put(Cuentas.PASSWORD_HASH, SecurityUtils.hashPassword(password));
+            cuenta.put(Cuentas.CREATE_AT,System.currentTimeMillis());
             long cuentaId = db.insertOrThrow(Cuentas.TABLE, null, cuenta);
 
             ContentValues perfil = new ContentValues();

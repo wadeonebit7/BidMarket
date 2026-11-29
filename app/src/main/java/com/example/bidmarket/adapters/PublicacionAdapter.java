@@ -62,7 +62,7 @@ public class PublicacionAdapter extends RecyclerView.Adapter<PublicacionAdapter.
      * @param pos posición de la publicación en la lista, empezando desde cero.
      */
     @Override public void onBindViewHolder(@NonNull ViewHolder h,int pos){
-        Publicacion p=datos.get(pos);h.titulo.setText(p.getTitulo());h.precio.setText("CLP $"+String.format(java.util.Locale.getDefault(),"%,.0f",p.getPrecio()));
+        Publicacion p=datos.get(pos);h.titulo.setText(p.getTitulo());h.precio.setText("CLP $"+com.example.bidmarket.utils.MontoClp.formatear(p.getPrecio()));
         String detalle=p.getCondicion()+("SUBASTA".equals(p.getModalidad())?" · Subasta":" · Venta directa");
         if(p.getEstado()!=null&&!"Activo".equals(p.getEstado())) detalle += " · " + p.getEstado();
         h.condicion.setText(detalle);

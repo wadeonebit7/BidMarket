@@ -24,14 +24,19 @@ La galería está preparada para mostrar el catálogo, el detalle de una publica
 
 ## Funciones principales
 
-- **Acceso.** Registro e inicio de sesión con correo y contraseña. También se puede entrar con Google y vincular la cuenta a un perfil local.
+- **Acceso.** Registro e inicio de sesión con correo y contraseña. Si Google proporciona un correo verificado que coincide con una cuenta local, la vinculación requiere confirmar la contraseña de BidMarket. Se conserva el perfil y ambos métodos de acceso. Las cuentas creadas exclusivamente con Google no habilitan contraseña local.
 - **Sesión y perfil.** La sesión guardada se valida contra un usuario y una cuenta activa al abrir las pantallas privadas. En Mi espacio se pueden editar nombre, @usuario, descripción y foto circular. La disponibilidad del @usuario se comprueba mientras se escribe y al guardar.
 - **Configuración.** El menú de tres puntos de Mi espacio abre una pantalla propia con secciones desplegables para el correo, el método de acceso y el cambio de contraseña. Las cuentas BidMarket pueden cambiar su contraseña con la contraseña actual, la nueva repetida y una confirmación final; las cuentas Google administran su contraseña en Google.
 - **Publicaciones.** Crear, editar, pausar, reactivar y retirar publicaciones desde Mi espacio → Mis publicaciones. Allí también se consultan las vendidas y retiradas en modo de lectura. Cada publicación tiene una categoría y entre 1 y 10 fotos; la primera se usa como portada.
-- **Venta directa.** Los interesados contactan directamente al vendedor desde el detalle, sin solicitudes ni aprobaciones. Cada interesado tiene su propia conversación privada. Los registros de solicitudes anteriores se conservan como historial y ya no bloquean la gestión de publicaciones. No se procesan pagos.
+- **Venta directa.** Los interesados contactan directamente al vendedor desde el detalle, sin solicitudes ni aprobaciones. Cada interesado tiene su propia conversación privada. No se procesan pagos.
 - **Subastas.** Los compradores pueden hacer ofertas durante el plazo de la subasta. Una nueva puja debe alcanzar el precio inicial y superar la mayor oferta registrada.
 - **Chat y avisos.** Mis conversaciones separa los chats como comprador y como vendedor. Los del vendedor se agrupan por publicación en secciones desplegables; los grupos y sus conversaciones se ordenan por el último mensaje. Solo aparecen después del primer envío. Un mensaje nuevo deja el chat no leído para ambos usuarios y cada uno lo marca leído al abrirlo. En subastas solo pueden conversar el ganador y el vendedor después de la adjudicación.
 - **Mapa y sensores.** La publicación puede incluir coordenadas para mostrarlas en Google Maps. La pantalla del mapa también muestra las lecturas del acelerómetro si el dispositivo cuenta con ese sensor.
+
+Los importes se manejan como pesos CLP enteros, entre 1 y 1.000.000.000.000, usando Java `long` y columnas SQLite `INTEGER` con sufijo `_clp`. Las fechas operativas se guardan como milisegundos UTC en columnas `_ms`.
+El esquema definitivo es la versión 9 y utiliza directamente estos campos, sin capas de compatibilidad ni conversión de columnas antiguas.
+
+> **Actualización a v9.** Se autorizó un reinicio de la base de datos local: al abrir esta versión sobre una instalación anterior, se eliminan los registros anteriores y se crea una base vacía. No hace falta desinstalar la aplicación. Las futuras versiones requieren definir explícitamente cómo actualizar el esquema.
 
 > **Alcance actual.** Las publicaciones, las compras, las pujas, los chats y los avisos se guardan en SQLite en el dispositivo. El acceso con Google usa Firebase Authentication, pero eso no sincroniza los datos entre teléfonos. La app no procesa pagos ni envía notificaciones push.
 
@@ -56,7 +61,7 @@ BidMarket+ usa varias `Activities` para separar las pantallas de acceso, catálo
 | `models` | Representa los datos que usa la app, como una publicación. |
 | `auth` | Gestiona el acceso con Google y su vínculo con el perfil local. |
 | `repositories` | Consulta y guarda cuentas, publicaciones, fotos, chats y avisos en SQLite. |
-| `database` | Define las tablas y columnas, crea el esquema y aplica las migraciones. |
+| `database` | Define las tablas y columnas y crea el esquema definitivo v9. |
 | `utils` | Genera y verifica los hashes de las contraseñas locales. |
 
 ## Instalación y ejecución
@@ -95,7 +100,7 @@ Consulta los [diagramas de navegación y flujo](docs) para ver los recorridos de
 SQLite relaciona las cuentas y perfiles con sus publicaciones. Las fotografías tienen un orden de presentación, y las subastas y pujas se registran por separado de las compras directas. El esquema también guarda las conversaciones y los avisos locales.
 
 - [Contrato de tablas y columnas de SQLite](app/src/main/java/com/example/bidmarket/database/BidMarketContract.java)
-- [Creación y migraciones de la base de datos](app/src/main/java/com/example/bidmarket/database/BidMarketDbHelper.java)
+- [Creación y reinicio de la base de datos](app/src/main/java/com/example/bidmarket/database/BidMarketDbHelper.java)
 - [Código fuente con JavaDoc](app/src/main/java/com/example/bidmarket)
 
 <p align="center">

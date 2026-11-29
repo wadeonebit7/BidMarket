@@ -214,7 +214,7 @@ public class CrearPublicacionActivity extends SesionActivity {
         io.execute(()->{
             try(android.database.Cursor c=repo.detalle(editarId)){
                 if(!c.moveToFirst())return;
-                String t=c.getString(3),d=c.getString(4),p=""+c.getDouble(5),co=c.getString(6),u=c.getString(8),mo=c.getString(11),im=c.getString(12);
+                String t=c.getString(3),d=c.getString(4),p=""+c.getLong(5),co=c.getString(6),u=c.getString(8),mo=c.getString(11),im=c.getString(12);
                 long cat=c.getLong(2);
                 if(!c.isNull(9)&&!c.isNull(10)){latitud=c.getDouble(9);longitud=c.getDouble(10);}
                 List<String> imagenesGuardadas = new ImagenesRepository(this).listar(editarId);
@@ -251,8 +251,7 @@ public class CrearPublicacionActivity extends SesionActivity {
     private void guardar(){
         String t=titulo.getText().toString().trim(),d=descripcion.getText().toString().trim(),p=precio.getText().toString().trim(),u=ubicacion.getText().toString().trim();
         if(t.isEmpty()||p.isEmpty()||u.isEmpty()||categoryList.isEmpty()){mensaje("Completa título, precio, ciudad y categoría");return;}
-        double valor;try{valor=Double.parseDouble(p);}catch(Exception e){mensaje("Precio inválido");return;}
-        if(!Double.isFinite(valor)||valor<=0){mensaje("El precio debe ser mayor que cero");return;}
+        long valor;try{valor=com.example.bidmarket.utils.MontoClp.interpretar(p);}catch(IllegalArgumentException e){mensaje(e.getMessage());return;}
         boolean sub=modalidad.getSelectedItemPosition()==1;
         if(sub&&(finMs<=System.currentTimeMillis())){mensaje("Selecciona una fecha de término futura");return;}
         int id=getSharedPreferences("MisPreferencias",MODE_PRIVATE).getInt("usuario_id",-1);
