@@ -44,48 +44,79 @@ public class ChatPermisosTest {
         try{accion.run();fail("Debe denegar el acceso");}
         catch(IllegalArgumentException esperado){}
     }
-    private void confirmar(){
-        db.execSQL("INSERT INTO compras(publicacion_id,comprador_id,vendedor_id,precio_acordado,fecha_ms)" +
-                " VALUES(1,2,1,100,100)");
-        db.execSQL("UPDATE publicaciones SET status='Vendido'");
-    }
-
-    @Test public void antesDeConfirmar_noSePuedeIniciarChat(){
-        denegar(()->chats.iniciar(1,2));
-        denegar(()->chats.iniciar(1,1));
-    }
-    @Test public void compraConfirmada_ambasPartesAbrenMismoChat(){
-        confirmar();
-        long id=chats.iniciar(1,1);
-        assertEquals(id,chats.iniciar(1,2));
-        denegar(()->chats.iniciar(1,3));
-        chats.enviar(id,1,"Hola comprador");
-        chats.enviar(id,2,"Hola vendedor");
-        assertEquals(2,chats.mensajes(id,2).size());
-        denegar(()->chats.mensajes(id,3));
-        denegar(()->chats.enviar(id,3,"Intruso"));
-        denegar(()->chats.titulo(id,3));
-    }
-    @Test public void chatsHeredadosDeNoCompradores_noPermitenLecturaNiEnvio(){
-        db.execSQL("INSERT INTO chats(id,publicacion_id,comprador_id,vendedor_id,creado_ms)" +
-                " VALUES(10,1,3,1,1)");
-        confirmar();
-        assertTrue(chats.historial(3).isEmpty());
+    @Test public void borrador_noCreaConversacionHastaPrimerMensaje(){
+        assertEquals(-1,chats.preparar(1,2).chatId);
+        assertEquals(0,android.database.DatabaseUtils.longForQuery(db,"SELECT COUNT(*) FROM chats",null));
         assertTrue(chats.historial(1).isEmpty());
-        denegar(()->chats.mensajes(10,3));
-        denegar(()->chats.enviar(10,1,"No autorizado"));
-        denegar(()->chats.titulo(10,1));
+        long id=chats.enviarPrimero(1,2,"Me interesa");
+        assertEquals(id,chats.preparar(1,2).chatId);
+        assertEquals(1,chats.historial(1).size());
+        assertTrue(chats.historial(1).get(0).comoVendedor);
+        assertFalse(chats.historial(2).get(0).comoVendedor);
     }
-    @Test public void subastaAdjudicada_soloGanadorPuedeContactar(){
+    @Test public void interesados_tienenConversacionesSeparadasYPrivadas(){
+        long primero=chats.enviarPrimero(1,2,"Consulta A");
+        long segundo=chats.enviarPrimero(1,3,"Consulta B");
+        assertNotEquals(primero,segundo);
+        assertEquals(2,chats.historial(1).size());
+        assertEquals(1,chats.historial(2).size());
+        assertEquals(segundo,chats.historial(1).get(0).id);
+        denegar(()->chats.mensajes(primero,3));
+        denegar(()->chats.enviar(primero,3,"Intruso"));
+        denegar(()->chats.marcarLeido(primero,3,999));
+        denegar(()->chats.iniciar(1,1));
+        chats.enviar(primero,1,"Respuesta reciente");
+        assertEquals(primero,chats.historial(1).get(0).id);
+    }
+    @Test public void noLeido_esIndependienteYSeReiniciaParaAmbosEnCadaEnvio(){
+        long id=chats.enviarPrimero(1,2,"Primero");
+        assertTrue(chats.historial(1).get(0).noLeido);
+        assertTrue(chats.historial(2).get(0).noLeido);
+        long hasta=chats.mensajes(id,2).get(0).id;
+        chats.marcarLeido(id,2,hasta);
+        assertFalse(chats.historial(2).get(0).noLeido);
+        assertTrue(chats.historial(1).get(0).noLeido);
+        chats.marcarLeido(id,1,hasta);
+        assertFalse(chats.historial(1).get(0).noLeido);
+        chats.enviar(id,1,"Segundo");
+        assertTrue(chats.historial(1).get(0).noLeido);
+        assertTrue(chats.historial(2).get(0).noLeido);
+        chats.marcarLeido(id,2,hasta);
+        assertTrue(chats.historial(2).get(0).noLeido);
+    }
+    @Test public void retirada_preservaHistorialPeroNoAceptaMensajes(){
+        long id=chats.enviarPrimero(1,2,"Primero");
+        db.execSQL("UPDATE publicaciones SET status='Borrado'");
+        assertEquals(1,chats.mensajes(id,2).size());
+        assertFalse(chats.detalle(id,2).puedeEnviar);
+        denegar(()->chats.enviar(id,1,"No disponible"));
+        denegar(()->chats.preparar(1,3));
+    }
+    @Test public void subasta_soloGanadorYVendedorDespuesDelCierre(){
+        long ahora=System.currentTimeMillis();
         db.execSQL("UPDATE publicaciones SET modalidad='SUBASTA'");
-        db.execSQL("INSERT INTO subastas(id,publicacion_id,inicio_ms,fin_ms,precio_inicial,status)" +
-                " VALUES(1,1,1,2,100,'ACTIVA')");
-        db.execSQL("INSERT INTO pujas(subasta_id,postor_id,monto,fecha_ms) VALUES(1,2,120,1)");
-        long id=chats.iniciar(1,2);
-        assertEquals(id,chats.iniciar(1,1));
-        denegar(()->chats.iniciar(1,3));
-        db.execSQL("UPDATE compras SET status='CANCELADA'");
-        denegar(()->chats.enviar(id,2,"Compra cancelada"));
-        assertTrue(chats.historial(2).isEmpty());
+        db.execSQL("INSERT INTO subastas(id,publicacion_id,inicio_ms,fin_ms,precio_inicial,status) VALUES(1,1,?,?,100,'ACTIVA')",
+                new Object[]{ahora-1000,ahora+60000});
+        db.execSQL("INSERT INTO pujas(subasta_id,postor_id,monto,fecha_ms) VALUES(1,2,120,?)",new Object[]{ahora});
+        denegar(()->chats.preparar(1,2));
+        denegar(()->chats.preparar(1,1));
+        db.execSQL("UPDATE subastas SET fin_ms=?",new Object[]{ahora});
+        long id=chats.enviarPrimero(1,1,"Ganaste la subasta");
+        assertEquals(id,chats.preparar(1,2).chatId);
+        denegar(()->chats.preparar(1,3));
+        chats.enviar(id,2,"Gracias");
+        assertEquals(2,chats.mensajes(id,1).size());
+    }
+    @Test public void migracionV6_preservaChatsYSolicitudesHistoricas(){
+        try(SQLiteDatabase anterior=SQLiteDatabase.create(null)){
+            anterior.execSQL("CREATE TABLE chats(id INTEGER PRIMARY KEY,publicacion_id INTEGER)");
+            anterior.execSQL("INSERT INTO chats VALUES(10,1)");
+            anterior.execSQL("CREATE TABLE solicitudes_compra(id INTEGER PRIMARY KEY,status TEXT)");
+            anterior.execSQL("INSERT INTO solicitudes_compra VALUES(1,'PENDIENTE')");
+            new BidMarketDbHelper(InstrumentationRegistry.getInstrumentation().getTargetContext()).onUpgrade(anterior,6,7);
+            assertEquals(10,android.database.DatabaseUtils.longForQuery(anterior,"SELECT id FROM chats",null));
+            assertEquals(0,android.database.DatabaseUtils.longForQuery(anterior,"SELECT lectura_comprador FROM chats",null));
+            assertEquals("PENDIENTE",android.database.DatabaseUtils.stringForQuery(anterior,"SELECT status FROM solicitudes_compra",null));
+        }
     }
 }

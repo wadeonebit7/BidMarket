@@ -27,7 +27,6 @@ import java.util.List;
 public class PublicacionRepository {
 
     private final BidMarketDbHelper helper;
-    private final Context contexto;
 
     /**
      * Prepara el acceso a la base de datos del catálogo.
@@ -35,7 +34,6 @@ public class PublicacionRepository {
      * @param context contexto del que se obtiene el contexto de la aplicación.
      */
     public PublicacionRepository(Context context) {
-        contexto = context.getApplicationContext();
         helper = new BidMarketDbHelper(
                 context.getApplicationContext()
         );
@@ -357,7 +355,6 @@ public class PublicacionRepository {
         db.beginTransaction();
 
         try {
-            if (id > 0) comprobarSinSolicitud(db, id);
             if (id > 0 && !PermisosPublicacion.consultar(db, id, vendedorId,
                     System.currentTimeMillis()).editar) {
                 throw new IllegalArgumentException("Esta publicación no admite edición");
@@ -708,7 +705,6 @@ public class PublicacionRepository {
         SQLiteDatabase db = helper.getWritableDatabase();
         db.beginTransaction();
         try {
-            comprobarSinSolicitud(db, id);
             PermisosPublicacion permisos=PermisosPublicacion.consultar(db,id,propietario,System.currentTimeMillis());
             boolean permitido=Publicaciones.ACTIVO.equals(estado)?permisos.reactivar:
                     Publicaciones.PAUSADO.equals(estado)?permisos.pausar:permisos.borrar;
@@ -723,15 +719,6 @@ public class PublicacionRepository {
             db.setTransactionSuccessful();
             return actualizados == 1;
         } finally { db.endTransaction(); }
-    }
-
-    private void comprobarSinSolicitud(SQLiteDatabase db, long publicacion) {
-        try (Cursor cursor = db.rawQuery("SELECT id FROM solicitudes_compra " +
-                "WHERE publicacion_id=? AND status='PENDIENTE'",
-                new String[]{String.valueOf(publicacion)})) {
-            if (cursor.moveToFirst()) throw new IllegalArgumentException(
-                    "Resuelve la solicitud de compra antes de modificar la publicación");
-        }
     }
 
     // =====================================================
@@ -923,8 +910,7 @@ public class PublicacionRepository {
     // =====================================================
 
     /**
-     * Envía una solicitud pendiente de compra directa al vendedor.
-     * La compra solo se registra cuando el vendedor la acepta. No procesa pagos.
+     * Operación anterior deshabilitada. Las ventas directas se coordinan por chat.
      *
      * @param pubId ID de la publicación que se quiere comprar.
      * @param comprador ID del usuario que realiza la compra.
@@ -933,7 +919,7 @@ public class PublicacionRepository {
      * @throws android.database.sqlite.SQLiteException si falla una operación de SQLite.
      */
     public void comprar(long pubId, int comprador) {
-        new SolicitudCompraRepository(contexto).solicitar(pubId, comprador);
+        throw new IllegalArgumentException("Contacta al vendedor mediante el chat de la publicación");
     }
 
     // =====================================================

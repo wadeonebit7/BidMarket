@@ -12,9 +12,9 @@ public class PermisosPublicacionTest {
                 subasta, 100, 200, ahora, pendiente, pujas, comprador, esComprador);
     }
 
-    @Test public void ventaActiva_permiteCompraPeroNoChatAntesDeConfirmacion() {
+    @Test public void ventaActiva_permiteChatDirectoSinSolicitarCompra() {
         PermisosPublicacion p=permisos(false,"Activo","VENTA",null,150,false,false,0,false);
-        assertTrue(p.comprar); assertFalse(p.chat); assertFalse(p.editar); assertFalse(p.pujar);
+        assertFalse(p.comprar); assertTrue(p.chat); assertFalse(p.editar); assertFalse(p.pujar);
     }
     @Test public void ventaConfirmada_chatSoloParaCompradorYVendedor() {
         assertTrue(permisos(false,"Vendido","VENTA",null,150,false,false,2,true).chat);
@@ -47,7 +47,7 @@ public class PermisosPublicacionTest {
             assertFalse(p.editar); assertFalse(p.pausar); assertFalse(p.reactivar); assertFalse(p.borrar);
         }
         p=permisos(true,"Activo","VENTA",null,150,true,false,0,false);
-        assertFalse(p.editar); assertFalse(p.pausar); assertFalse(p.borrar);
+        assertTrue(p.editar); assertTrue(p.pausar); assertTrue(p.borrar);
     }
     @Test public void subastaConPujas_noSeEditaYVencidaNoSeReactiva() {
         assertFalse(permisos(true,"Activo","SUBASTA","ACTIVA",150,false,true,0,false).editar);

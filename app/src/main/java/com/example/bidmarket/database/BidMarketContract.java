@@ -662,6 +662,9 @@ public final class BidMarketContract {
          * Columna con la fecha de creación del chat en milisegundos.
          */
         public static final String CREADO = "creado_ms";
+        /** ID del último mensaje leído por cada participante. */
+        public static final String LECTURA_COMPRADOR = "lectura_comprador";
+        public static final String LECTURA_VENDEDOR = "lectura_vendedor";
 
         // Índices existentes
         /**

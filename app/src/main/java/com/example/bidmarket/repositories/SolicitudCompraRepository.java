@@ -6,7 +6,8 @@ import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import com.example.bidmarket.database.BidMarketDbHelper;
 
-/** Solicitud de compra directa y decisión explícita del vendedor. */
+/** Acceso al historial del flujo anterior; la interfaz actual usa conversaciones directas. */
+@Deprecated
 public final class SolicitudCompraRepository {
     private final BidMarketDbHelper helper;
 

@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">BidMarket</string>
+    <string name="ver_publicacion">Ver publicación</string>
+    <string name="ver_publicacion_titulo">Ver publicación: %1$s</string>
 </resources>

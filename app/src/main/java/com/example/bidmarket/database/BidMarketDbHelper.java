@@ -33,7 +33,7 @@ public final class BidMarketDbHelper extends SQLiteOpenHelper {
     /**
      * Versión del esquema que usa la aplicación.
      */
-    public static final int DATABASE_VERSION = 6;
+    public static final int DATABASE_VERSION = 7;
 
     /**
      * Prepara el acceso a la base de datos local con su nombre y versión.
@@ -539,6 +539,8 @@ public final class BidMarketDbHelper extends SQLiteOpenHelper {
                         Usuarios.TABLE + "(" + Usuarios.ID + "), " +
 
                         Chats.CREADO + " INTEGER NOT NULL, " +
+                        Chats.LECTURA_COMPRADOR + " INTEGER NOT NULL DEFAULT 0, " +
+                        Chats.LECTURA_VENDEDOR + " INTEGER NOT NULL DEFAULT 0, " +
 
                         "UNIQUE(" +
                         Chats.PUBLICACION_ID + "," +
@@ -779,6 +781,10 @@ public final class BidMarketDbHelper extends SQLiteOpenHelper {
         }
         if (oldVersion < 6 && newVersion >= 6) {
             db.execSQL("ALTER TABLE usuarios ADD COLUMN description TEXT NOT NULL DEFAULT ''");
+        }
+        if (oldVersion < 7 && newVersion >= 7 && oldVersion >= 3) {
+            db.execSQL("ALTER TABLE chats ADD COLUMN lectura_comprador INTEGER NOT NULL DEFAULT 0");
+            db.execSQL("ALTER TABLE chats ADD COLUMN lectura_vendedor INTEGER NOT NULL DEFAULT 0");
         }
     }
 

@@ -22,7 +22,6 @@ import com.example.bidmarket.repositories.ChatRepository;
 import com.example.bidmarket.repositories.ImagenesRepository;
 import com.example.bidmarket.repositories.PublicacionRepository;
 import com.example.bidmarket.repositories.FavoritoRepository;
-import com.example.bidmarket.repositories.SolicitudCompraRepository;
 import com.example.bidmarket.repositories.PermisosPublicacion;
 import com.example.bidmarket.R;
 
@@ -175,18 +174,11 @@ public class DetallePublicacionActivity extends SesionActivity {
             .setMessage("¿Quieres ocultar esta publicación del catálogo?").setNegativeButton("Cancelar",null)
             .setPositiveButton("Eliminar",(d,w)->actualizar("Borrado")).show());
         findViewById(R.id.btnPujar).setOnClickListener(v->pujar());
-        findViewById(R.id.btnComprar).setOnClickListener(v->new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Solicitar compra")
-            .setMessage("El vendedor debe aceptar tu solicitud para confirmar la compra. No se realizará ningún cobro.")
-            .setNegativeButton("Volver",null).setPositiveButton("Enviar solicitud",(d,w)->comprar()).show());
-        findViewById(R.id.btnAceptarCompra).setOnClickListener(v->confirmarDecision("ACEPTADA"));
-        findViewById(R.id.btnRechazarCompra).setOnClickListener(v->confirmarDecision("RECHAZADA"));
-        findViewById(R.id.btnCancelarCompra).setOnClickListener(v->confirmarDecision("CANCELADA"));
         findViewById(R.id.btnCompartir).setOnClickListener(v->{Intent send=new Intent(Intent.ACTION_SEND);send.setType("text/plain");send.putExtra(Intent.EXTRA_TEXT,"Mira esta publicación de BidMarket+: "+titulo+" (ID "+pubId+")");startActivity(Intent.createChooser(send,"Compartir"));});
-        findViewById(R.id.btnChatVendedor).setOnClickListener(v->io.execute(()->{
-            try { long chat=new ChatRepository(this).iniciar(pubId,usuarioId);
-                runOnUiThread(()->{Intent i=new Intent(this,ChatActivity.class);i.putExtra("chat_id",chat);startActivity(i);});
-            }catch(Exception e){runOnUiThread(()->mensaje(e.getMessage()));}
-        }));
+        findViewById(R.id.btnChatVendedor).setOnClickListener(v->{
+            Intent intent=new Intent(this,ChatActivity.class);
+            intent.putExtra("publicacion_id",pubId);startActivity(intent);
+        });
         findViewById(R.id.btnMapa).setOnClickListener(v->{Intent i=new Intent(this,MapaActivity.class);i.putExtra("publicacion_id",pubId);startActivity(i);});
         findViewById(R.id.btnFavoritoDetalle).setOnClickListener(v->cambiarFavorito());
     }
@@ -207,9 +199,6 @@ public class DetallePublicacionActivity extends SesionActivity {
             double precio=c.getDouble(5);long[] auction=repo.estadoSubasta(pubId);
             String estadoSubasta=repo.estadoActualSubasta(pubId);
             PermisosPublicacion acciones=repo.permisos(pubId,usuarioId);
-            SolicitudCompraRepository.Solicitud solicitud =
-                    new SolicitudCompraRepository(this).pendiente(pubId, usuarioId);
-            boolean haySolicitud=new SolicitudCompraRepository(this).hayPendiente(pubId);
             java.util.List<String> imagenes = new ImagenesRepository(this).listar(pubId);
             boolean esFavorita = !propietario && new FavoritoRepository(this)
                     .esFavorita(usuarioId, pubId);
@@ -238,18 +227,6 @@ public class DetallePublicacionActivity extends SesionActivity {
                 boolean sub="SUBASTA".equals(mode)&&auction!=null;
                 findViewById(R.id.btnChatVendedor).setVisibility(acciones.chat?View.VISIBLE:View.GONE);
                 ((Button)findViewById(R.id.btnChatVendedor)).setText(propietario?"Contactar comprador":"Contactar vendedor");
-                findViewById(R.id.btnComprar).setVisibility(acciones.comprar?View.VISIBLE:View.GONE);
-                boolean gestionar=propietario&&modoGestionPropietario&&solicitud!=null;
-                findViewById(R.id.btnAceptarCompra).setVisibility(gestionar?View.VISIBLE:View.GONE);
-                findViewById(R.id.btnRechazarCompra).setVisibility(gestionar?View.VISIBLE:View.GONE);
-                findViewById(R.id.btnCancelarCompra).setVisibility(!propietario&&solicitud!=null?View.VISIBLE:View.GONE);
-                TextView resumen=findViewById(R.id.detSolicitudCompra);
-                resumen.setVisibility(haySolicitud?View.VISIBLE:View.GONE);
-                if(haySolicitud&&solicitud==null) resumen.setText("Esta publicación tiene una solicitud de compra en revisión.");
-                if(solicitud!=null) resumen.setText(propietario
-                        ?"Solicitud de "+solicitud.nombre+" por CLP $"+String.format(java.util.Locale.getDefault(),"%,.0f",solicitud.precio)
-                            +(modoGestionPropietario?"":" · Revísala desde Mis publicaciones")
-                        :"Tu solicitud está pendiente de aceptación del vendedor.");
                 boolean puedePujar=acciones.pujar;
                 findViewById(R.id.btnPujar).setVisibility(puedePujar?View.VISIBLE:View.GONE);
                 findViewById(R.id.etMontoPuja).setVisibility(puedePujar?View.VISIBLE:View.GONE);
@@ -277,26 +254,6 @@ public class DetallePublicacionActivity extends SesionActivity {
      */
     private void actualizar(String estado){io.execute(()->{try{boolean ok=repo.cambiarEstado(pubId,usuarioId,estado);runOnUiThread(()->{mensaje(ok?"Estado actualizado":"No se pudo actualizar");if(ok)finish();});}
         catch(Exception e){runOnUiThread(()->mensaje(e.getMessage()));}});}
-    /**
-     * Envía la solicitud local al vendedor y actualiza el estado de la vista.
-     */
-    private void comprar(){io.execute(()->{try{repo.comprar(pubId,usuarioId);runOnUiThread(()->{mensaje("Solicitud enviada al vendedor");cargar();});}
-        catch(Exception e){runOnUiThread(()->mensaje(e.getMessage()));}});}
-
-    private void confirmarDecision(String decision) {
-        new androidx.appcompat.app.AlertDialog.Builder(this)
-                .setTitle("ACEPTADA".equals(decision)?"Confirmar venta":"Actualizar solicitud")
-                .setMessage("ACEPTADA".equals(decision)
-                        ?"Se confirmará la compra y el producto quedará vendido."
-                        :"¿Quieres "+("RECHAZADA".equals(decision)?"rechazar":"cancelar")+" esta solicitud?")
-                .setNegativeButton("Volver",null)
-                .setPositiveButton("Confirmar",(d,w)->io.execute(()->{
-                    try {
-                        new SolicitudCompraRepository(this).resolver(pubId,usuarioId,decision);
-                        runOnUiThread(()->{mensaje("Solicitud actualizada");cargar();});
-                    } catch(Exception e) { runOnUiThread(()->mensaje(e.getMessage())); }
-                })).show();
-    }
     /**
      * Lee el monto ingresado y pide al repositorio registrar la puja.
      * Si el monto no es un entero en CLP, muestra un aviso. Si la puja se guarda,

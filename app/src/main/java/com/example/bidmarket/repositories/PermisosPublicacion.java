@@ -16,18 +16,20 @@ public final class PermisosPublicacion {
         boolean subasta = "SUBASTA".equals(modalidad);
         boolean enPlazo = ("ACTIVA".equals(estadoSubasta) || "PROGRAMADA".equals(estadoSubasta))
                 && ahora < fin;
-        editar = cuentaActiva && propietario && vigente && !pendiente && (!subasta || !tienePujas);
-        pausar = cuentaActiva && propietario && "Activo".equals(estado) && !pendiente;
-        reactivar = cuentaActiva && propietario && "Pausado".equals(estado) && !pendiente
+        editar = cuentaActiva && propietario && vigente && (!subasta || !tienePujas);
+        pausar = cuentaActiva && propietario && "Activo".equals(estado);
+        reactivar = cuentaActiva && propietario && "Pausado".equals(estado)
                 && (!subasta || enPlazo);
-        borrar = cuentaActiva && propietario && vigente && !pendiente;
-        comprar = cuentaActiva && !propietario && "Activo".equals(estado)
-                && "VENTA".equals(modalidad) && !pendiente;
+        borrar = cuentaActiva && propietario && vigente;
+        comprar = false; // Las ventas directas se coordinan mediante conversación.
         pujar = cuentaActiva && !propietario && "Activo".equals(estado) && subasta
                 && "ACTIVA".equals(estadoSubasta) && ahora >= inicio && ahora < fin;
-        chat = cuentaActiva && "Vendido".equals(estado) && comprador > 0
-                && (propietario || esComprador) && (!subasta
-                || ("FINALIZADA".equals(estadoSubasta) && ahora >= fin));
+        chat = cuentaActiva && (!subasta
+                ? (!propietario && "Activo".equals(estado)
+                    || "Vendido".equals(estado) && comprador>0 && (propietario||esComprador))
+                : "Vendido".equals(estado) && comprador > 0
+                && (propietario || esComprador)
+                && "FINALIZADA".equals(estadoSubasta) && ahora >= fin);
     }
 
     /** Consulta hechos dentro de la transacción del llamador, sin cambiar estados. */

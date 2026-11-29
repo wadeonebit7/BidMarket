@@ -50,28 +50,10 @@ public class SolicitudCompraTest {
         catch (IllegalArgumentException esperado) { }
     }
 
-    @Test public void solicitar_noConfirmaVentaHastaAceptacionDelVendedor() {
-        repo.solicitar(1,2);
-        assertEquals("Activo",texto("SELECT status FROM publicaciones"));
-        assertEquals(0,numero("SELECT COUNT(*) FROM compras"));
-        rechazarOperacion(()->repo.resolver(1,3,"ACEPTADA"));
-        repo.resolver(1,1,"ACEPTADA");
-        assertEquals("Vendido",texto("SELECT status FROM publicaciones"));
-        assertEquals(2,numero("SELECT comprador_id FROM compras"));
-        assertEquals(100,numero("SELECT precio_acordado FROM compras"));
-        rechazarOperacion(()->repo.resolver(1,1,"ACEPTADA"));
-        assertEquals(1,numero("SELECT COUNT(*) FROM compras"));
-    }
-
-    @Test public void rechazoYCancelacion_permitenNuevaSolicitudSinPerderHistorial() {
-        repo.solicitar(1,2);
-        rechazarOperacion(()->repo.solicitar(1,3));
-        repo.resolver(1,1,"RECHAZADA");
-        repo.solicitar(1,3);
-        rechazarOperacion(()->repo.resolver(1,2,"CANCELADA"));
-        repo.resolver(1,3,"CANCELADA");
-        repo.solicitar(1,2);
-        assertEquals(3,numero("SELECT COUNT(*) FROM solicitudes_compra"));
+    @Test public void solicitudesNuevas_desactivadasEnFavorDelChat() {
+        rechazarOperacion(()->repo.solicitar(1,2));
+        rechazarOperacion(()->new PublicacionRepository(contexto).comprar(1,2));
+        assertEquals(0,numero("SELECT COUNT(*) FROM solicitudes_compra"));
         assertEquals(0,numero("SELECT COUNT(*) FROM compras"));
     }
 
@@ -86,12 +68,11 @@ public class SolicitudCompraTest {
         assertFalse(publicaciones.cambiarEstado(1,1,"Activo"));
     }
 
-    @Test public void pendiente_bloqueaCambiosYAutoCompra() {
-        rechazarOperacion(()->repo.solicitar(1,1));
-        repo.solicitar(1,2);
+    @Test public void solicitudesHistoricas_noBloqueanLaGestion() {
+        db.execSQL("INSERT INTO solicitudes_compra(publicacion_id,comprador_id,precio,fecha_ms) VALUES(1,2,100,1)");
         PublicacionRepository publicaciones = new PublicacionRepository(contexto);
-        rechazarOperacion(()->publicaciones.cambiarEstado(1,1,"Borrado"));
-        assertEquals("Activo",texto("SELECT status FROM publicaciones"));
+        assertTrue(publicaciones.cambiarEstado(1,1,"Pausado"));
+        assertEquals("PENDIENTE",texto("SELECT status FROM solicitudes_compra"));
     }
 
     @Test public void migracionV4_preservaComprasConfirmadas() {
