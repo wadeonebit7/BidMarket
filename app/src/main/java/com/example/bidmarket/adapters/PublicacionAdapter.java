@@ -36,7 +36,10 @@ public class PublicacionAdapter extends RecyclerView.Adapter<PublicacionAdapter.
      * @param datos lista modificable con las publicaciones del catálogo.
      * @param click acción que recibe la publicación seleccionada.
      */
-    public PublicacionAdapter(List<Publicacion> datos, Click click){this.datos=datos;this.click=click;}
+    public PublicacionAdapter(List<Publicacion> datos, Click click){
+        this.datos = datos;
+        this.click = click;
+    }
     /**
      * Sustituye el contenido de la lista y avisa al catálogo que debe actualizarse.
      *
@@ -59,10 +62,12 @@ public class PublicacionAdapter extends RecyclerView.Adapter<PublicacionAdapter.
      * @param pos posición de la publicación en la lista, empezando desde cero.
      */
     @Override public void onBindViewHolder(@NonNull ViewHolder h,int pos){
-        Publicacion p=datos.get(pos);h.titulo.setText(p.getTitulo());h.precio.setText("CLP $"+String.format(java.util.Locale.getDefault(),"%,.0f",p.getPrecio()));
-        h.condicion.setText(p.getCondicion()+("SUBASTA".equals(p.getModalidad())?" · Subasta":" · Venta directa"));
+        Publicacion p=datos.get(pos);h.titulo.setText(p.getTitulo());h.precio.setText("CLP $"+com.example.bidmarket.utils.MontoClp.formatear(p.getPrecio()));
+        String detalle=p.getCondicion()+("SUBASTA".equals(p.getModalidad())?" · Subasta":" · Venta directa");
+        if(p.getEstado()!=null&&!"Activo".equals(p.getEstado())) detalle += " · " + p.getEstado();
+        h.condicion.setText(detalle);
         h.imagen.setImageDrawable(null);
-        if(p.getImageUrl()!=null)h.imagen.setImageURI(Uri.fromFile(new File(p.getImageUrl())));
+        if(p.getImageUrl()!=null)com.example.bidmarket.cloud.CloudImages.show(h.imagen,p.getImageUrl());
         h.itemView.setOnClickListener(v->click.abrir(p));
     }
     /**

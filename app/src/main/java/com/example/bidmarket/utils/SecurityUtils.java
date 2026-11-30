@@ -1,6 +1,5 @@
 package com.example.bidmarket.utils;
 
-import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Arrays;
@@ -9,8 +8,7 @@ import javax.crypto.spec.PBEKeySpec;
 
 /**
  * Genera y verifica hashes de contraseñas con PBKDF2 y un valor aleatorio
- * distinto para cada hash. También reconoce el formato antiguo con SHA-256
- * para permitir su migración después de un inicio de sesión válido.
+ * distinto para cada hash.
  */
 public final class SecurityUtils {
     /**
@@ -35,7 +33,7 @@ public final class SecurityUtils {
         return "pbkdf2$"+ITERACIONES+"$"+hex(salt)+"$"+hex(pbkdf2(password,salt,ITERACIONES));
     }
     /**
-     * Comprueba la contraseña contra un hash PBKDF2 o un hash SHA-256 antiguo.
+     * Comprueba la contraseña contra un hash PBKDF2.
      *
      * @param password contraseña ingresada por el usuario.
      * @param almacenado hash guardado en la cuenta.
@@ -50,17 +48,9 @@ public final class SecurityUtils {
                 return MessageDigest.isEqual(pbkdf2(password,fromHex(p[2]),i),fromHex(p[3]));
             }catch(Exception e){return false;}
         }
-        try{byte[] b=MessageDigest.getInstance("SHA-256").digest(password.getBytes(StandardCharsets.UTF_8));return MessageDigest.isEqual(b,fromHex(almacenado));}
-        catch(Exception e){return false;}
+        return false;
     }
-    /**
-     * Indica si el hash guardado se debe reemplazar tras verificar la contraseña.
-     * Solo revisa el prefijo. No comprueba si el hash es válido.
-     *
-     * @param guardado hash almacenado en la cuenta.
-     * @return {@code true} si el hash no es nulo y no empieza por {@code pbkdf2$}.
-     */
-    public static boolean requiereMigracion(String guardado){return guardado!=null&&!guardado.startsWith("pbkdf2$");}
+
     /**
      * Deriva un valor de 256 bits con PBKDF2 y HMAC-SHA-256.
      *

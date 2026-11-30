@@ -168,21 +168,21 @@ public final class RegisterActivity extends AppCompatActivity {
         registrando = true;
         crear.setEnabled(false);
         io.execute(() -> {
-            boolean exito;
+            boolean exito;String error="No se pudo registrar";
             try {
                 new AuthRepository(getApplicationContext()).registrarUsuario(n, u, e, p);
                 exito = true;
             } catch (Exception ex) {
                 Log.w("BidMarket", "Error en registro", ex);
-                exito = false;
+                exito = false;error=ex.getMessage();
             }
-            final boolean resultado = exito;
+            final boolean resultado = exito;final String mensajeError=error;
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 registrando = false;
                 crear.setEnabled(true);
                 if (resultado) { mensaje("Cuenta creada"); navegarLogin(); }
-                else mensaje("No se pudo registrar. Comprueba correo y usuario.");
+                else mensaje(mensajeError);
             });
         });
     }

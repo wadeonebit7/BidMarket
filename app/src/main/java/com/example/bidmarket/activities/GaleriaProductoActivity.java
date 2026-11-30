@@ -32,7 +32,7 @@ import java.util.concurrent.Executors;
  * La lista admite hasta diez fotos y usa la primera como portada.
  * Para confirmar, debe quedar al menos una foto.
  */
-public class GaleriaProductoActivity extends AppCompatActivity {
+public class GaleriaProductoActivity extends SesionActivity {
     private final ArrayList<String> rutas = new ArrayList<>();
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private LinearLayout lista;
@@ -218,7 +218,7 @@ public class GaleriaProductoActivity extends AppCompatActivity {
             fila.setPadding(0, 8, 0, 8);
             ImageView foto = new ImageView(this);
             foto.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            foto.setImageURI(Uri.fromFile(new File(rutas.get(i))));
+            com.example.bidmarket.cloud.CloudImages.show(foto,rutas.get(i));
             fila.addView(foto, new LinearLayout.LayoutParams(90 * getResources().getDisplayMetrics().densityDpi / 160,
                     90 * getResources().getDisplayMetrics().densityDpi / 160));
             LinearLayout controles = new LinearLayout(this);

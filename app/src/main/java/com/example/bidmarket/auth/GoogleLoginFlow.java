@@ -120,53 +120,7 @@ public final class GoogleLoginFlow {
         });
     }
 
-    /**
-     * Comprueba que la cuenta activa en Firebase corresponda al ID local guardado.
-     * Si la sesión de Google ya no es válida, la descarta.
-     *
-     * @return {@code true} si la sesión guardada estaba marcada como Google y este
-     *         flujo se encarga de revisarla. No indica que se haya restaurado.
-     *         Devuelve {@code false} si la sesión no estaba marcada como Google.
-     */
-    public boolean restaurarSiEsGoogle() {
-        SharedPreferences prefs = preferencias();
-
-        if (!"GOOGLE".equals(prefs.getString("auth_provider", ""))) {
-            return false;
-        }
-
-        int idGuardado = prefs.getInt("usuario_id", -1);
-        FirebaseUser actual = auth.getCurrentUser();
-
-        if (actual == null || idGuardado <= 0) {
-            descartarSesionGoogle();
-            return true;
-        }
-
-        String uid = actual.getUid();
-        bloquear(true);
-
-        io.execute(() -> {
-            try {
-                Integer id = repository.buscarPerfil(uid);
-
-                enPantalla(() -> {
-                    if (esSesionActual(uid) && id != null && id == idGuardado) {
-                        entrar(id);
-                    } else {
-                        descartarSesionGoogle();
-                    }
-                });
-            } catch (RuntimeException e) {
-                Log.w("BidMarketAuth", "No se pudo restaurar la sesión de Google", e);
-                enPantalla(this::descartarSesionGoogle);
-            }
-        });
-
-        return true;
-    }
-
-    /**
+/**
      * Pide nombre, nombre de usuario y aceptación de los términos para crear
      * el perfil local. Comprueba que la cuenta de Google siga siendo la misma.
      *
@@ -289,23 +243,7 @@ public final class GoogleLoginFlow {
         alEntrar.accept(usuarioId);
     }
 
-    /**
-     * Cierra la sesión de Firebase, elimina los datos de sesión guardados
-     * y vuelve a mostrar el formulario para que el usuario pueda intentar entrar.
-     */
-    private void descartarSesionGoogle() {
-        auth.signOut();
-        preferencias().edit()
-                .remove("usuario_id")
-                .remove("auth_provider")
-                .apply();
-        activity.findViewById(com.example.bidmarket.R.id.main)
-                .setVisibility(View.VISIBLE);
-        bloquear(false);
-        avisar("Vuelve a iniciar sesión con Google.");
-    }
-
-    /**
+/**
      * Obtiene las preferencias donde se guardan los datos de sesión.
      *
      * @return preferencias privadas de la aplicación usadas para la sesión.

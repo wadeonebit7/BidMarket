@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/configuracionRoot" android:layout_width="match_parent"
+    android:layout_height="match_parent" android:orientation="vertical" android:background="#F7F8FA">
+    <com.google.android.material.appbar.MaterialToolbar android:id="@+id/toolbarConfiguracion"
+        android:layout_width="match_parent" android:layout_height="56dp"
+        app:navigationIcon="@drawable/ic_arrow_back"
+        app:title="Configuración" app:titleTextColor="#202936" />
+    <androidx.core.widget.NestedScrollView android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1" android:fillViewport="true">
+        <LinearLayout android:id="@+id/seccionesConfiguracion" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="vertical"
+            android:padding="20dp" />
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>

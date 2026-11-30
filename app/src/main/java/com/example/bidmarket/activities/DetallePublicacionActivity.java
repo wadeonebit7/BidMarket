@@ -21,6 +21,8 @@ import android.graphics.Color;
 import com.example.bidmarket.repositories.ChatRepository;
 import com.example.bidmarket.repositories.ImagenesRepository;
 import com.example.bidmarket.repositories.PublicacionRepository;
+import com.example.bidmarket.repositories.FavoritoRepository;
+import com.example.bidmarket.repositories.PermisosPublicacion;
 import com.example.bidmarket.R;
 
 /**
@@ -28,13 +30,20 @@ import com.example.bidmarket.R;
  * Las acciones que aparecen dependen de si el usuario es el dueño, de la
  * modalidad de venta y del estado de la publicación o de la subasta.
  */
-public class DetallePublicacionActivity extends AppCompatActivity {
+public class DetallePublicacionActivity extends SesionActivity {
     private final ExecutorService io=Executors.newSingleThreadExecutor();
     private PublicacionRepository repo;
     private long pubId;
     private int usuarioId;
     private boolean propietario;
+    private boolean modoGestionPropietario;
+    private boolean favorita;
+    private String estadoPublicacion;
     private String titulo;
+    private final android.os.Handler reloj = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable actualizarPlazo = () -> {
+        if (!isFinishing() && !isDestroyed()) io.execute(()->{try{new com.example.bidmarket.cloud.CloudRepository(this).refresh(true,pubId);}catch(Exception e){android.util.Log.w("Cloud","Cierre pendiente",e);}runOnUiThread(this::cargar);});
+    };
     private final java.util.ArrayList<String> fotosDetalle=new java.util.ArrayList<>();
     private int fotoActual=0;
     private android.widget.TextView contadorImagenes;
@@ -47,7 +56,7 @@ public class DetallePublicacionActivity extends AppCompatActivity {
         imagen.setScaleType(ImageView.ScaleType.FIT_CENTER);
         imagen.setImageDrawable(null);
         if (!fotosDetalle.isEmpty())
-            imagen.setImageURI(Uri.fromFile(new File(fotosDetalle.get(fotoActual))));
+            com.example.bidmarket.cloud.CloudImages.show(imagen,fotosDetalle.get(fotoActual));
         if (contadorImagenes != null)
             contadorImagenes.setText(
                     fotosDetalle.isEmpty()
@@ -155,29 +164,28 @@ public class DetallePublicacionActivity extends AppCompatActivity {
 
         instalarCarrusel();
         repo=new PublicacionRepository(this);pubId=getIntent().getLongExtra("publicacion_id",-1);
+        modoGestionPropietario=getIntent().getBooleanExtra("modo_gestion_propietario",false);
         usuarioId=getSharedPreferences("MisPreferencias",MODE_PRIVATE).getInt("usuario_id",-1);
         if(pubId<=0||usuarioId<=0){finish();return;}
         findViewById(R.id.btnEditar).setOnClickListener(v->{Intent i=new Intent(this,CrearPublicacionActivity.class);i.putExtra("publicacion_id",pubId);startActivity(i);});
-        findViewById(R.id.btnPausar).setOnClickListener(v->actualizar("Pausado"));
+        findViewById(R.id.btnPausar).setOnClickListener(v->actualizar(
+                "Pausado".equals(estadoPublicacion)?"Activo":"Pausado"));
         findViewById(R.id.btnEliminar).setOnClickListener(v->new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Eliminar publicación")
             .setMessage("¿Quieres ocultar esta publicación del catálogo?").setNegativeButton("Cancelar",null)
             .setPositiveButton("Eliminar",(d,w)->actualizar("Borrado")).show());
-        findViewById(R.id.btnVendido).setOnClickListener(v->actualizar("Vendido"));
         findViewById(R.id.btnPujar).setOnClickListener(v->pujar());
-        findViewById(R.id.btnComprar).setOnClickListener(v->new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Confirmar compra local")
-            .setMessage("Esto registra un acuerdo de compra en este teléfono. No procesa pagos ni avisa al vendedor en otro dispositivo.")
-            .setNegativeButton("Cancelar",null).setPositiveButton("Confirmar",(d,w)->comprar()).show());
         findViewById(R.id.btnCompartir).setOnClickListener(v->{Intent send=new Intent(Intent.ACTION_SEND);send.setType("text/plain");send.putExtra(Intent.EXTRA_TEXT,"Mira esta publicación de BidMarket+: "+titulo+" (ID "+pubId+")");startActivity(Intent.createChooser(send,"Compartir"));});
-        findViewById(R.id.btnChatVendedor).setOnClickListener(v->io.execute(()->{
-            try { long chat=new ChatRepository(this).iniciar(pubId,usuarioId);
-                runOnUiThread(()->{Intent i=new Intent(this,ChatActivity.class);i.putExtra("chat_id",chat);startActivity(i);});
-            }catch(Exception e){runOnUiThread(()->mensaje(e.getMessage()));}
-        }));
+        findViewById(R.id.btnChatVendedor).setOnClickListener(v->{
+            Intent intent=new Intent(this,ChatActivity.class);
+            intent.putExtra("publicacion_id",pubId);startActivity(intent);
+        });
         findViewById(R.id.btnMapa).setOnClickListener(v->{Intent i=new Intent(this,MapaActivity.class);i.putExtra("publicacion_id",pubId);startActivity(i);});
+        findViewById(R.id.btnFavoritoDetalle).setOnClickListener(v->cambiarFavorito());
     }
     /**
      * Recarga el detalle al volver a la pantalla para reflejar los cambios guardados.
      */
+    @Override protected void onCloudChanged(){if(repo!=null)cargar();}
     @Override protected void onResume(){super.onResume();cargar();}
     /**
      * Consulta el detalle, las fotos y el estado de la subasta en segundo plano.
@@ -189,25 +197,54 @@ public class DetallePublicacionActivity extends AppCompatActivity {
             if(!c.moveToFirst()){runOnUiThread(this::finish);return;}
             int vendedor=c.getInt(1);propietario=vendedor==usuarioId;
             String title=c.getString(3),description=c.getString(4),location=c.getString(8),status=c.getString(7),mode=c.getString(11),image=c.getString(12);
-            double precio=c.getDouble(5);long[] auction=repo.estadoSubasta(pubId);
+            long precio=c.getLong(5);long[] auction=repo.estadoSubasta(pubId);
+            String estadoSubasta=repo.estadoActualSubasta(pubId);
+            PermisosPublicacion acciones=repo.permisos(pubId,usuarioId);
             java.util.List<String> imagenes = new ImagenesRepository(this).listar(pubId);
+            boolean esFavorita = !propietario && new FavoritoRepository(this)
+                    .esFavorita(usuarioId, pubId);
             runOnUiThread(()->{
+                if(isFinishing()||isDestroyed()) return;
+                reloj.removeCallbacks(actualizarPlazo);
+                if(auction!=null&&("ACTIVA".equals(estadoSubasta)||"PROGRAMADA".equals(estadoSubasta))
+                        &&getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)){
+                    long ahora=System.currentTimeMillis();
+                    long proximo=ahora<auction[0]?auction[0]:auction[1];
+                    if(proximo>ahora) reloj.postDelayed(actualizarPlazo,proximo-ahora+1);
+                }
+                favorita=esFavorita;
+                estadoPublicacion=status;
                 titulo=title;((TextView)findViewById(R.id.detTitulo)).setText(title);
                 ((TextView)findViewById(R.id.detDescripcion)).setText(description);
-                ((TextView)findViewById(R.id.detPrecio)).setText("CLP $"+String.format(java.util.Locale.getDefault(),"%,.0f",precio));
+                ((TextView)findViewById(R.id.detPrecio)).setText("CLP $"+com.example.bidmarket.utils.MontoClp.formatear(precio));
                 ((TextView)findViewById(R.id.detUbicacion)).setText(location+" · "+status);
                 fotosDetalle.clear();fotosDetalle.addAll(imagenes);fotoActual=0;dibujarFoto();
-                for(int id:new int[]{R.id.btnEditar,R.id.btnPausar,R.id.btnEliminar,R.id.btnVendido})findViewById(id).setVisibility(propietario?View.VISIBLE:View.GONE);
+                boolean online=new com.example.bidmarket.cloud.CloudClient(this).online();
+                boolean editable=acciones.editar;
+                for(int action:new int[]{R.id.btnEditar,R.id.btnPausar,R.id.btnEliminar,R.id.btnChatVendedor,R.id.btnPujar,R.id.btnFavoritoDetalle})findViewById(action).setEnabled(online);
+                findViewById(R.id.btnEditar).setVisibility(editable?View.VISIBLE:View.GONE);
+                findViewById(R.id.btnPausar).setVisibility(modoGestionPropietario&&(acciones.pausar||acciones.reactivar)?View.VISIBLE:View.GONE);
+                findViewById(R.id.btnEliminar).setVisibility(modoGestionPropietario&&acciones.borrar?View.VISIBLE:View.GONE);
+                ((Button)findViewById(R.id.btnPausar)).setText(
+                        "Pausado".equals(status)?"Reactivar publicación":"Pausar publicación");
                 boolean sub="SUBASTA".equals(mode)&&auction!=null;
-                boolean permitido=!propietario&&!"Borrado".equals(status)&&
-                        ("SUBASTA".equals(mode) ? (auction!=null &&
-                        System.currentTimeMillis()>=auction[1]) :
-                        ("Activo".equals(status)||"Vendido".equals(status)));
-                findViewById(R.id.btnChatVendedor).setVisibility(permitido?View.VISIBLE:View.GONE);
-                findViewById(R.id.btnComprar).setVisibility(!sub&&!propietario&&"Activo".equals(status)?View.VISIBLE:View.GONE);
-                findViewById(R.id.btnPujar).setVisibility(sub&&!propietario?View.VISIBLE:View.GONE);
-                findViewById(R.id.etMontoPuja).setVisibility(sub&&!propietario?View.VISIBLE:View.GONE);
+                findViewById(R.id.btnChatVendedor).setVisibility(acciones.chat?View.VISIBLE:View.GONE);
+                ((Button)findViewById(R.id.btnChatVendedor)).setText(propietario?"Contactar comprador":"Contactar vendedor");
+                boolean puedePujar=acciones.pujar;
+                findViewById(R.id.btnPujar).setVisibility(puedePujar?View.VISIBLE:View.GONE);
+                findViewById(R.id.etMontoPuja).setVisibility(puedePujar?View.VISIBLE:View.GONE);
+                Button botonFavorito=findViewById(R.id.btnFavoritoDetalle);
+                botonFavorito.setVisibility(!propietario&&"Activo".equals(status)?View.VISIBLE:View.GONE);
+                botonFavorito.setText(favorita?"★ Guardado":"☆ Guardar publicación");
                 ((TextView)findViewById(R.id.detSubasta)).setText(sub?"Subasta: finaliza "+new Date(auction[1])+"\nPrecio inicial: $"+auction[2]+" · Mayor puja: $"+auction[3]:"Venta directa");
+                findViewById(R.id.detSubasta).setVisibility(sub?View.VISIBLE:View.GONE);
+                if(sub&&("FINALIZADA".equals(estadoSubasta)||"SIN_OFERTAS".equals(estadoSubasta))){
+                    ((TextView)findViewById(R.id.detSubasta)).setText(auction[3]>0
+                            ?"Subasta finalizada · Adjudicada por CLP $"+auction[3]
+                            :"Subasta finalizada sin ofertas");
+                }else if(sub&&"CANCELADA".equals(estadoSubasta)){
+                    ((TextView)findViewById(R.id.detSubasta)).setText("Subasta cancelada");
+                }
             });
         }catch(Exception e){runOnUiThread(()->mensaje(e.getMessage()));}
     });}
@@ -218,12 +255,7 @@ public class DetallePublicacionActivity extends AppCompatActivity {
      * @param estado nuevo estado de la publicación, como {@code Pausado},
      *         {@code Borrado} o {@code Vendido}.
      */
-    private void actualizar(String estado){io.execute(()->{boolean ok=repo.cambiarEstado(pubId,usuarioId,estado);runOnUiThread(()->{mensaje(ok?"Estado actualizado":"No se pudo actualizar");if(ok)finish();});});}
-    /**
-     * Registra la compra en este teléfono, sin procesar pagos ni avisar al
-     * vendedor en otro dispositivo. Si se guarda correctamente, cierra el detalle.
-     */
-    private void comprar(){io.execute(()->{try{repo.comprar(pubId,usuarioId);runOnUiThread(()->{mensaje("Compra registrada localmente");finish();});}
+    private void actualizar(String estado){io.execute(()->{try{boolean ok=repo.cambiarEstado(pubId,usuarioId,estado);runOnUiThread(()->{mensaje(ok?"Estado actualizado":"No se pudo actualizar");if(ok)finish();});}
         catch(Exception e){runOnUiThread(()->mensaje(e.getMessage()));}});}
     /**
      * Lee el monto ingresado y pide al repositorio registrar la puja.
@@ -231,9 +263,22 @@ public class DetallePublicacionActivity extends AppCompatActivity {
      * recarga el detalle para mostrar los datos actualizados.
      */
     private void pujar(){String valor=((EditText)findViewById(R.id.etMontoPuja)).getText().toString().trim();long monto;
-        try{monto=Long.parseLong(valor);}catch(Exception e){mensaje("Ingresa un monto entero en CLP");return;}
+        try{monto=com.example.bidmarket.utils.MontoClp.interpretar(valor);}catch(Exception e){mensaje("Ingresa un monto entero en CLP");return;}
         io.execute(()->{try{repo.ofertar(pubId,usuarioId,monto);runOnUiThread(()->{mensaje("Oferta registrada");cargar();});}
             catch(Exception e){runOnUiThread(()->mensaje(e.getMessage()));}});
+    }
+    private void cambiarFavorito(){
+        io.execute(()->{
+            try{
+                boolean nuevoEstado=new FavoritoRepository(this).alternar(usuarioId,pubId);
+                runOnUiThread(()->{
+                    favorita=nuevoEstado;
+                    ((Button)findViewById(R.id.btnFavoritoDetalle)).setText(
+                            favorita?"★ Guardado":"☆ Guardar publicación");
+                    mensaje(favorita?"Publicación guardada":"Quitada de guardados");
+                });
+            }catch(Exception e){runOnUiThread(()->mensaje(e.getMessage()));}
+        });
     }
     /**
      * Muestra un aviso breve en la pantalla.
@@ -246,4 +291,8 @@ public class DetallePublicacionActivity extends AppCompatActivity {
      * Las tareas que ya se enviaron pueden terminar.
      */
     @Override protected void onDestroy(){super.onDestroy();io.shutdown();}
+    @Override protected void onPause(){
+        reloj.removeCallbacks(actualizarPlazo);
+        super.onPause();
+    }
 }
