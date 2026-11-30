@@ -26,8 +26,11 @@ public class ChatActivity extends SesionActivity {
     private int usuario;
     private long chatId,publicacionId,ultimoMostrado=-1,ultimoMarcado=-1;
     private boolean activa,cargando,enviando,leerAlAbrir;
+    private Button anteriores;
+    private boolean preservarScroll;
+    private long primero;
     private final Runnable refrescar=new Runnable(){
-        @Override public void run(){if(activa){cargar();handler.postDelayed(this,2000);}}
+        @Override public void run(){if(activa){cargar();}}
     };
     @Override public void onCreate(Bundle state){
         super.onCreate(state);setContentView(R.layout.activity_chat);
@@ -45,6 +48,13 @@ public class ChatActivity extends SesionActivity {
         publicacionId=getIntent().getLongExtra("publicacion_id",-1);
         if(usuario<=0||(chatId<=0&&publicacionId<=0)){finish();return;}
         repo=new ChatRepository(this);
+        anteriores=new Button(this);anteriores.setText("Cargar mensajes anteriores");anteriores.setTextSize(12);anteriores.setTextColor(0xFF526071);anteriores.setVisibility(View.GONE);
+        ((LinearLayout)findViewById(R.id.rootChat)).addView(anteriores,2,new LinearLayout.LayoutParams(-1,-2));
+        anteriores.setOnClickListener(v->{anteriores.setEnabled(false);io.execute(()->{
+            try{new com.example.bidmarket.cloud.CloudClient(this).requireOnline();new com.example.bidmarket.cloud.CloudRepository(this).messages(chatId,primero);
+                runOnUiThread(()->{anteriores.setEnabled(true);preservarScroll=true;ultimoMostrado=-1;cargar();});}
+            catch(Exception e){runOnUiThread(()->{anteriores.setEnabled(true);Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();});}
+        });});
         findViewById(R.id.btnEnviarMensaje).setOnClickListener(v->enviar());
     }
     private void enviar(){
@@ -93,8 +103,9 @@ public class ChatActivity extends SesionActivity {
                     findViewById(R.id.etMensaje).setEnabled(detalle.puedeEnviar);
                     TextView estado=findViewById(R.id.estadoChat);
                     estado.setVisibility(detalle.puedeEnviar?View.GONE:View.VISIBLE);
-                    estado.setText("Publicación retirada · conversación de solo lectura");
+                    estado.setText(new com.example.bidmarket.cloud.CloudClient(this).online()?"Publicación retirada · conversación de solo lectura":"Sin conexión · conversación de solo lectura");
                     findViewById(R.id.chatVacio).setVisibility(mensajes.isEmpty()?View.VISIBLE:View.GONE);
+                    primero=mensajes.isEmpty()?0:mensajes.get(0).id;anteriores.setVisibility(primero>1?View.VISIBLE:View.GONE);
                     long ultimo=mensajes.isEmpty()?0:mensajes.get(mensajes.size()-1).id;
                     if(ultimo!=ultimoMostrado){dibujar(mensajes);ultimoMostrado=ultimo;}
                     boolean recibido=!mensajes.isEmpty()&&mensajes.get(mensajes.size()-1).autor!=usuario;
@@ -113,7 +124,7 @@ public class ChatActivity extends SesionActivity {
         });
     }
     private void dibujar(List<ChatRepository.Mensaje> mensajes){
-        LinearLayout cont=findViewById(R.id.listaMensajes);cont.removeAllViews();
+        LinearLayout cont=findViewById(R.id.listaMensajes);int altoAnterior=cont.getHeight();cont.removeAllViews();
         int dp=Math.round(getResources().getDisplayMetrics().density);
         for(ChatRepository.Mensaje m:mensajes){
             boolean propio=m.autor==usuario;
@@ -125,8 +136,10 @@ public class ChatActivity extends SesionActivity {
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,-2);
             p.gravity=propio?Gravity.END:Gravity.START;p.setMargins(0,5*dp,0,5*dp);cont.addView(t,p);
         }
-        ScrollView scroll=findViewById(R.id.scrollMensajes);scroll.post(()->scroll.fullScroll(ScrollView.FOCUS_DOWN));
+        ScrollView scroll=findViewById(R.id.scrollMensajes);if(preservarScroll){preservarScroll=false;scroll.post(()->scroll.scrollTo(0,Math.max(0,cont.getHeight()-altoAnterior)));}
+        else scroll.post(()->scroll.fullScroll(ScrollView.FOCUS_DOWN));
     }
+    @Override protected void onCloudChanged(){cargar();}
     @Override protected void onResume(){super.onResume();activa=true;leerAlAbrir=true;handler.post(refrescar);}
     @Override public void onWindowFocusChanged(boolean focus){
         super.onWindowFocusChanged(focus);if(focus&&activa)cargar();

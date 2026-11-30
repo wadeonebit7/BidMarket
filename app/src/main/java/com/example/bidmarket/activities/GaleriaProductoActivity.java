@@ -218,7 +218,7 @@ public class GaleriaProductoActivity extends SesionActivity {
             fila.setPadding(0, 8, 0, 8);
             ImageView foto = new ImageView(this);
             foto.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            foto.setImageURI(Uri.fromFile(new File(rutas.get(i))));
+            com.example.bidmarket.cloud.CloudImages.show(foto,rutas.get(i));
             fila.addView(foto, new LinearLayout.LayoutParams(90 * getResources().getDisplayMetrics().densityDpi / 160,
                     90 * getResources().getDisplayMetrics().densityDpi / 160));
             LinearLayout controles = new LinearLayout(this);

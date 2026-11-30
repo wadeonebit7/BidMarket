@@ -67,7 +67,6 @@ public final class NotificacionRepository {
         }
 
         SQLiteDatabase db = helper.getWritableDatabase();
-        SubastaLifecycle.actualizar(db, System.currentTimeMillis());
         List<Aviso> avisos = new ArrayList<>();
         db.beginTransaction();
         try {

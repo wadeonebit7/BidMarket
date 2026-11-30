@@ -88,6 +88,7 @@ public final class MiEspacioActivity extends SesionActivity {
                     startActivity(intent);
                 });
         lista.setAdapter(adapter);
+        com.example.bidmarket.cloud.CloudPaging.attach(this,lista,io,()->seccion==PROPIAS?"own":"saved",this::cargar);
 
         btnPropias.setOnClickListener(v -> seleccionar(PROPIAS));
         btnFavoritos.setOnClickListener(v -> seleccionar(FAVORITOS));
@@ -113,6 +114,7 @@ public final class MiEspacioActivity extends SesionActivity {
         boton.setTextColor(Color.parseColor(activo ? "#FFFFFF" : "#202936"));
     }
 
+    @Override protected void onCloudChanged(){cargar();if(perfil!=null)perfil.cargar();}
     @Override protected void onResume() {
         super.onResume();
         if(perfil!=null)perfil.cargar();

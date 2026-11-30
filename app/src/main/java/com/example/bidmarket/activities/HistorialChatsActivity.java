@@ -36,7 +36,7 @@ public class HistorialChatsActivity extends SesionActivity {
     private String firma="";
     private List<ChatRepository.Entrada> datos=new ArrayList<>();
     private final Runnable refrescar=new Runnable(){
-        @Override public void run(){if(activa){cargar();handler.postDelayed(this,2000);}}
+        @Override public void run(){if(activa){cargar();}}
     };
     @Override public void onCreate(Bundle state){
         super.onCreate(state);setContentView(R.layout.activity_historial_chats);
@@ -69,6 +69,7 @@ public class HistorialChatsActivity extends SesionActivity {
             startActivity(intent);
         });
         lista.setAdapter(adapter);dibujar();
+        com.example.bidmarket.cloud.CloudPaging.attach(this,lista,io,()->"chats",this::cargar);
     }
     private void seleccionar(boolean venta){comoVendedor=venta;dibujar();}
     private void dibujar(){
@@ -107,6 +108,7 @@ public class HistorialChatsActivity extends SesionActivity {
             });}
         });
     }
+    @Override protected void onCloudChanged(){cargar();}
     @Override protected void onResume(){super.onResume();activa=true;firma="";handler.post(refrescar);}
     @Override protected void onPause(){activa=false;handler.removeCallbacks(refrescar);super.onPause();}
     @Override protected void onSaveInstanceState(Bundle out){

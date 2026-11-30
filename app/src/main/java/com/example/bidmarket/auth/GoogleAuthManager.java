@@ -48,6 +48,13 @@ public final class GoogleAuthManager {
     private final Activity activity;
     private final CredentialManager credentialManager;
     private final FirebaseAuth firebaseAuth;
+    private boolean linking;
+
+    /** Links Google only to an already authenticated account after explicit user action. */
+    public void vincular(Callback callback) {
+        if(firebaseAuth.getCurrentUser()==null){callback.onError("Inicia sesión primero");return;}
+        linking=true;iniciar(callback);
+    }
 
     /**
      * Prepara los servicios que se usan para iniciar sesión con Google.
@@ -189,7 +196,10 @@ public final class GoogleAuthManager {
                         null
                 );
 
-        firebaseAuth.signInWithCredential(credencial)
+        com.google.android.gms.tasks.Task<com.google.firebase.auth.AuthResult> acceso = linking
+                ? firebaseAuth.getCurrentUser().linkWithCredential(credencial)
+                : firebaseAuth.signInWithCredential(credencial);
+        acceso
                 .addOnCompleteListener(activity, tarea -> {
 
                     if (!tarea.isSuccessful()) {

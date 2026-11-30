@@ -24,7 +24,7 @@ La galería está preparada para mostrar el catálogo, el detalle de una publica
 
 ## Funciones principales
 
-- **Acceso.** Registro e inicio de sesión con correo y contraseña. Si Google proporciona un correo verificado que coincide con una cuenta local, la vinculación requiere confirmar la contraseña de BidMarket. Se conserva el perfil y ambos métodos de acceso. Las cuentas creadas exclusivamente con Google no habilitan contraseña local.
+- **Acceso.** Registro, correo/contraseña y Google mediante Firebase Authentication, con sesión persistente. Configuración permite vincular Google tras autenticar la cuenta con su contraseña actual.
 - **Sesión y perfil.** La sesión guardada se valida contra un usuario y una cuenta activa al abrir las pantallas privadas. En Mi espacio se pueden editar nombre, @usuario, descripción y foto circular. La disponibilidad del @usuario se comprueba mientras se escribe y al guardar.
 - **Configuración.** El menú de tres puntos de Mi espacio abre una pantalla propia con secciones desplegables para el correo, el método de acceso y el cambio de contraseña. Las cuentas BidMarket pueden cambiar su contraseña con la contraseña actual, la nueva repetida y una confirmación final; las cuentas Google administran su contraseña en Google.
 - **Publicaciones.** Crear, editar, pausar, reactivar y retirar publicaciones desde Mi espacio → Mis publicaciones. Allí también se consultan las vendidas y retiradas en modo de lectura. Cada publicación tiene una categoría y entre 1 y 10 fotos; la primera se usa como portada.
@@ -34,11 +34,13 @@ La galería está preparada para mostrar el catálogo, el detalle de una publica
 - **Mapa y sensores.** La publicación puede incluir coordenadas para mostrarlas en Google Maps. La pantalla del mapa también muestra las lecturas del acelerómetro si el dispositivo cuenta con ese sensor.
 
 Los importes se manejan como pesos CLP enteros, entre 1 y 1.000.000.000.000, usando Java `long` y columnas SQLite `INTEGER` con sufijo `_clp`. Las fechas operativas se guardan como milisegundos UTC en columnas `_ms`.
-El esquema definitivo es la versión 9 y utiliza directamente estos campos, sin capas de compatibilidad ni conversión de columnas antiguas.
+El esquema local v10 conserva estos campos, agrega correspondencias de claves Firebase, versiones de publicación y secuencias de mensajes. Firebase es la fuente compartida; SQLite conserva la caché relacional.
 
-> **Actualización a v9.** Se autorizó un reinicio de la base de datos local: al abrir esta versión sobre una instalación anterior, se eliminan los registros anteriores y se crea una base vacía. No hace falta desinstalar la aplicación. Las futuras versiones requieren definir explícitamente cómo actualizar el esquema.
+> **Actualización a v10.** Se autorizó comenzar desde cero: la actualización reinicia la base SQLite y la sesión local. No elimina usuarios ni datos existentes en Firebase.
 
-> **Alcance actual.** Las publicaciones, las compras, las pujas, los chats y los avisos se guardan en SQLite en el dispositivo. El acceso con Google usa Firebase Authentication, pero eso no sincroniza los datos entre teléfonos. La app no procesa pagos ni envía notificaciones push.
+> **Firebase y SQLite.** Publicaciones, fotografías, pujas, perfiles, guardados y chats se comparten entre teléfonos. Sin conexión se permite consultar la caché y se bloquean las acciones de escritura, sin reenviarlas al reconectar. Las subastas se adjudican en el servidor al consultarlas después del vencimiento. No se procesan pagos ni se envían notificaciones push.
+
+Consulta [arquitectura, esquema remoto, reglas y despliegue](docs/firebase.md).
 
 ## Tecnologías y requisitos
 
@@ -46,7 +48,7 @@ El esquema definitivo es la versión 9 y utiliza directamente estos campos, sin 
 - **SDK de Android.** Mínimo API 30 (Android 11). El proyecto está configurado para compilar y apuntar a la API 37.
 - **Interfaz.** Diseños en XML con componentes de Material Design. El catálogo usa `RecyclerView` para mostrar las publicaciones en dos columnas.
 - **Base de datos local.** SQLite, administrada con `SQLiteOpenHelper` para crear y actualizar el esquema.
-- **Autenticación.** Acceso local con correo y contraseña. El acceso con Google usa Credential Manager y Firebase Authentication, y se vincula a un perfil local.
+- **Autenticación y nube.** Firebase Authentication, Realtime Database, Storage y Cloud Functions. Google usa Credential Manager. Glide carga y conserva las fotografías descargadas.
 - **Cámara y galería.** `ActivityResultLauncher` gestiona la captura y selección de fotos. `FileProvider` permite compartir con la cámara una URI de contenido en lugar de exponer la ruta del archivo.
 - **Mapas y ubicación.** Maps SDK for Android muestra las ubicaciones y Fused Location Provider obtiene la ubicación del dispositivo.
 
@@ -61,7 +63,7 @@ BidMarket+ usa varias `Activities` para separar las pantallas de acceso, catálo
 | `models` | Representa los datos que usa la app, como una publicación. |
 | `auth` | Gestiona el acceso con Google y su vínculo con el perfil local. |
 | `repositories` | Consulta y guarda cuentas, publicaciones, fotos, chats y avisos en SQLite. |
-| `database` | Define las tablas y columnas y crea el esquema definitivo v9. |
+| `database` | Define las tablas y columnas y crea el esquema de caché v10. |
 | `utils` | Genera y verifica los hashes de las contraseñas locales. |
 
 ## Instalación y ejecución
@@ -77,16 +79,16 @@ BidMarket+ usa varias `Activities` para separar las pantallas de acceso, catálo
 
 5. Sincroniza Gradle, selecciona la configuración `app` y presiona **Run**.
 
-## Cómo probar el flujo principal
+## Flujo de uso principal
 
 1. Entra con una cuenta de vendedor. Crea una publicación de venta directa, toma una foto y guárdala como portada.
-2. Cierra sesión y entra con otra cuenta **en el mismo dispositivo**. Abre el detalle y contacta al vendedor. Comprueba que el chat aparezca tras enviar el primer mensaje en Como comprador. Vuelve al vendedor y abre Mis conversaciones → Como vendedor: el chat aparece dentro de la publicación. Prueba con un tercer usuario para verificar que tenga otra conversación privada y comprueba los indicadores de lectura.
+2. Cierra sesión y entra con otra cuenta en un segundo dispositivo (o alternando sesiones en el mismo teléfono). Abre el detalle y contacta al vendedor. Comprueba que el chat aparezca tras enviar el primer mensaje en Como comprador. Vuelve al vendedor y abre Mis conversaciones → Como vendedor: el chat aparece dentro de la publicación. Prueba con un tercer usuario para verificar que tenga otra conversación privada y comprueba los indicadores de lectura.
 3. Crea otra publicación como subasta. Desde otra cuenta, registra una oferta durante el plazo y comprueba que la app rechace una puja que no supere la mayor oferta.
 
 ## Seguridad
 
 - Los repositorios usan consultas parametrizadas y `ContentValues` para guardar datos en SQLite.
-- Las contraseñas locales se guardan como hashes **PBKDF2**, no como texto plano.
+- Firebase Authentication administra las contraseñas; SQLite no guarda las contraseñas de Firebase. Las escrituras de negocio se validan en el servidor y las reglas restringen los datos privados.
 - Las pantallas internas no se exportan a otras apps. La cámara recibe una URI de contenido mediante `FileProvider` y el inicio de sesión aplica `FLAG_SECURE` para bloquear capturas.
 
 ## Flujo de pantallas
@@ -97,7 +99,7 @@ Consulta los [diagramas de navegación y flujo](docs) para ver los recorridos de
 
 ## Base de datos y documentación del código
 
-SQLite relaciona las cuentas y perfiles con sus publicaciones. Las fotografías tienen un orden de presentación, y las subastas y pujas se registran por separado de las compras directas. El esquema también guarda las conversaciones y los avisos locales.
+SQLite relaciona las cuentas y perfiles con sus publicaciones. Las fotografías tienen un orden de presentación, y las subastas y pujas se relacionan con las adjudicaciones. El esquema también guarda las conversaciones y los avisos locales.
 
 - [Contrato de tablas y columnas de SQLite](app/src/main/java/com/example/bidmarket/database/BidMarketContract.java)
 - [Creación y reinicio de la base de datos](app/src/main/java/com/example/bidmarket/database/BidMarketDbHelper.java)

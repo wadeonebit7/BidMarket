@@ -1,0 +1,43 @@
+{
+  "rules": {
+    "bmChatIndex": {
+      "$uid": {
+        ".indexOn": [
+          ".value"
+        ]
+      }
+    },
+    "bmChats": {
+      "$id": {
+        ".read": "auth != null && (data.child('meta/buyer').val() === auth.uid || data.child('meta/seller').val() === auth.uid)",
+        "messages": {
+          ".indexOn": [
+            "sequence"
+          ]
+        }
+      }
+    },
+    ".read": false,
+    ".write": false,
+    "bmCatalog": {
+      ".read": "auth != null && query.limitToLast != null && query.limitToLast <= 30",
+      ".indexOn": [
+        "seller",
+        "updatedAt",
+        "status"
+      ]
+    },
+    "bmSignals": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid"
+      }
+    },
+    "bmMarkets": {
+      "$id": {
+        "publicacion": {
+          ".read": "auth != null"
+        }
+      }
+    }
+  }
+}

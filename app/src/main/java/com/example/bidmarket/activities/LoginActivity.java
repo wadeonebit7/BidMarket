@@ -141,7 +141,7 @@ public class LoginActivity extends AppCompatActivity {
                         .iniciarSesion(email, pass);
             } catch (Exception ex) {
                 android.util.Log.e("BidMarket", "Error al iniciar sesión", ex);
-                error = "No se pudo consultar la cuenta";
+                error = ex.getMessage()==null?"No se pudo consultar la cuenta":ex.getMessage();
             }
             final int usuarioId = id;
             final String mensajeError = error;

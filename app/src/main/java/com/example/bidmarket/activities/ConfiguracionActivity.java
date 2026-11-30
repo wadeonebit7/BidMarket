@@ -57,6 +57,33 @@ public final class ConfiguracionActivity extends SesionActivity {
         cuenta=columna();
         correo=texto(cuenta,"Cargando correo…");
         proveedor=texto(cuenta,"");
+        MaterialButton vincular=boton(cuenta,"Vincular cuenta Google",false);
+        vincular.setOnClickListener(v->{
+            com.google.firebase.auth.FirebaseUser user=com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser();
+            if(user==null)return;
+            EditText password=new EditText(this);password.setSingleLine(true);password.setHint("Contraseña actual de BidMarket");
+            password.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);password.setSaveEnabled(false);
+            androidx.appcompat.app.AlertDialog dialog=new androidx.appcompat.app.AlertDialog.Builder(this)
+                    .setTitle("Confirmar identidad").setView(password).setNegativeButton("Cancelar",null)
+                    .setPositiveButton("Continuar",null).create();
+            dialog.setOnShowListener(w->dialog.getButton(-1).setOnClickListener(button->{
+                String secret=password.getText().toString();button.setEnabled(false);
+                io.execute(()->{try{
+                    new com.example.bidmarket.cloud.CloudClient(this).requireOnline();
+                    com.example.bidmarket.cloud.CloudClient.await(user.reauthenticate(com.google.firebase.auth.EmailAuthProvider.getCredential(user.getEmail(),secret)));
+                    enPantalla(()->{password.setText("");dialog.dismiss();
+                        new com.example.bidmarket.auth.GoogleAuthManager(this).vincular(new com.example.bidmarket.auth.GoogleAuthManager.Callback(){
+                            public void onSuccess(com.google.firebase.auth.FirebaseUser u){io.execute(()->{try{new com.example.bidmarket.cloud.CloudRepository(ConfiguracionActivity.this).profile();enPantalla(()->{vincular.setEnabled(false);aviso("Google vinculado");});}catch(Exception e){enPantalla(()->aviso(e.getMessage()));}});}
+                            public void onError(String message){aviso(message);}
+                        });
+                    });
+                }catch(Exception e){enPantalla(()->{password.setText("");button.setEnabled(true);aviso(e.getMessage());});}});
+            }));dialog.show();if(dialog.getWindow()!=null)dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        });
+        if(com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser()!=null){
+            boolean linked=com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser().getProviderData().stream().anyMatch(p->"google.com".equals(p.getProviderId()));
+            vincular.setVisibility(linked?View.GONE:View.VISIBLE);
+        }
         claves=columna();
         ayudaClave=texto(claves,"");
         actual=campo(claves,"Contraseña actual");

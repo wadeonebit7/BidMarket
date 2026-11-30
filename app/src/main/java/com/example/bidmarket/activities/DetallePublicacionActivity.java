@@ -42,7 +42,7 @@ public class DetallePublicacionActivity extends SesionActivity {
     private String titulo;
     private final android.os.Handler reloj = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable actualizarPlazo = () -> {
-        if (!isFinishing() && !isDestroyed()) cargar();
+        if (!isFinishing() && !isDestroyed()) io.execute(()->{try{new com.example.bidmarket.cloud.CloudRepository(this).refresh(true,pubId);}catch(Exception e){android.util.Log.w("Cloud","Cierre pendiente",e);}runOnUiThread(this::cargar);});
     };
     private final java.util.ArrayList<String> fotosDetalle=new java.util.ArrayList<>();
     private int fotoActual=0;
@@ -56,7 +56,7 @@ public class DetallePublicacionActivity extends SesionActivity {
         imagen.setScaleType(ImageView.ScaleType.FIT_CENTER);
         imagen.setImageDrawable(null);
         if (!fotosDetalle.isEmpty())
-            imagen.setImageURI(Uri.fromFile(new File(fotosDetalle.get(fotoActual))));
+            com.example.bidmarket.cloud.CloudImages.show(imagen,fotosDetalle.get(fotoActual));
         if (contadorImagenes != null)
             contadorImagenes.setText(
                     fotosDetalle.isEmpty()
@@ -185,6 +185,7 @@ public class DetallePublicacionActivity extends SesionActivity {
     /**
      * Recarga el detalle al volver a la pantalla para reflejar los cambios guardados.
      */
+    @Override protected void onCloudChanged(){if(repo!=null)cargar();}
     @Override protected void onResume(){super.onResume();cargar();}
     /**
      * Consulta el detalle, las fotos y el estado de la subasta en segundo plano.
@@ -218,7 +219,9 @@ public class DetallePublicacionActivity extends SesionActivity {
                 ((TextView)findViewById(R.id.detPrecio)).setText("CLP $"+com.example.bidmarket.utils.MontoClp.formatear(precio));
                 ((TextView)findViewById(R.id.detUbicacion)).setText(location+" · "+status);
                 fotosDetalle.clear();fotosDetalle.addAll(imagenes);fotoActual=0;dibujarFoto();
+                boolean online=new com.example.bidmarket.cloud.CloudClient(this).online();
                 boolean editable=acciones.editar;
+                for(int action:new int[]{R.id.btnEditar,R.id.btnPausar,R.id.btnEliminar,R.id.btnChatVendedor,R.id.btnPujar,R.id.btnFavoritoDetalle})findViewById(action).setEnabled(online);
                 findViewById(R.id.btnEditar).setVisibility(editable?View.VISIBLE:View.GONE);
                 findViewById(R.id.btnPausar).setVisibility(modoGestionPropietario&&(acciones.pausar||acciones.reactivar)?View.VISIBLE:View.GONE);
                 findViewById(R.id.btnEliminar).setVisibility(modoGestionPropietario&&acciones.borrar?View.VISIBLE:View.GONE);
@@ -235,7 +238,7 @@ public class DetallePublicacionActivity extends SesionActivity {
                 botonFavorito.setText(favorita?"★ Guardado":"☆ Guardar publicación");
                 ((TextView)findViewById(R.id.detSubasta)).setText(sub?"Subasta: finaliza "+new Date(auction[1])+"\nPrecio inicial: $"+auction[2]+" · Mayor puja: $"+auction[3]:"Venta directa");
                 findViewById(R.id.detSubasta).setVisibility(sub?View.VISIBLE:View.GONE);
-                if(sub&&"FINALIZADA".equals(estadoSubasta)){
+                if(sub&&("FINALIZADA".equals(estadoSubasta)||"SIN_OFERTAS".equals(estadoSubasta))){
                     ((TextView)findViewById(R.id.detSubasta)).setText(auction[3]>0
                             ?"Subasta finalizada · Adjudicada por CLP $"+auction[3]
                             :"Subasta finalizada sin ofertas");

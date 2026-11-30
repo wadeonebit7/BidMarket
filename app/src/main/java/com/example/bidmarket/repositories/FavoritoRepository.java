@@ -17,9 +17,11 @@ import java.util.List;
 /** Gestiona las publicaciones guardadas por cada usuario local. */
 public final class FavoritoRepository {
     private final BidMarketDbHelper helper;
+    private final com.example.bidmarket.cloud.CloudRepository cloud;
 
     public FavoritoRepository(Context context) {
         helper = new BidMarketDbHelper(context.getApplicationContext());
+        cloud=new com.example.bidmarket.cloud.CloudRepository(context);
     }
 
     /** Devuelve si una publicación está guardada por el usuario. */
@@ -38,58 +40,11 @@ public final class FavoritoRepository {
      * @return el nuevo estado de favorito.
      */
     public boolean alternar(int usuarioId, long publicacionId) {
-        if (usuarioId <= 0 || publicacionId <= 0) {
-            throw new IllegalArgumentException("Sesión o publicación inválida");
-        }
-
-        SQLiteDatabase db = helper.getWritableDatabase();
-        db.beginTransaction();
-        try {
-            int vendedor;
-            String estado;
-            try (Cursor cursor = db.query(
-                    Publicaciones.TABLE,
-                    new String[]{Publicaciones.VENDEDOR_ID, Publicaciones.STATUS},
-                    Publicaciones.ID + " = ?", new String[]{String.valueOf(publicacionId)},
-                    null, null, null, "1")) {
-                if (!cursor.moveToFirst()) {
-                    throw new IllegalArgumentException("Publicación inexistente");
-                }
-                vendedor = cursor.getInt(0);
-                estado = cursor.getString(1);
-            }
-
-            if (vendedor == usuarioId) {
-                throw new IllegalArgumentException("No puedes guardar tu propia publicación");
-            }
-
-            if (esFavorita(db, usuarioId, publicacionId)) {
-                db.delete(Favoritos.TABLE,
-                        Favoritos.USUARIO_ID + " = ? AND " + Favoritos.PUBLICACION_ID + " = ?",
-                        new String[]{String.valueOf(usuarioId), String.valueOf(publicacionId)});
-                db.setTransactionSuccessful();
-                return false;
-            }
-
-            if (!Publicaciones.ACTIVO.equals(estado)) {
-                throw new IllegalArgumentException("La publicación ya no está disponible");
-            }
-
-            ContentValues valores = new ContentValues();
-            valores.put(Favoritos.USUARIO_ID, usuarioId);
-            valores.put(Favoritos.PUBLICACION_ID, publicacionId);
-            valores.put(Favoritos.SAVE_AT,System.currentTimeMillis());
-            db.insertOrThrow(Favoritos.TABLE, null, valores);
-            db.setTransactionSuccessful();
-            return true;
-        } finally {
-            db.endTransaction();
-        }
+        return cloud.saved(usuarioId,publicacionId,!esFavorita(usuarioId,publicacionId));
     }
 
     /** Lista los favoritos que todavía están activos. */
     public List<Publicacion> listar(int usuarioId) {
-        SubastaLifecycle.actualizar(helper.getWritableDatabase(), System.currentTimeMillis());
         List<Publicacion> resultado = new ArrayList<>();
         String sql =
                 "SELECT p." + Publicaciones.ID + ", p." + Publicaciones.TITLE +

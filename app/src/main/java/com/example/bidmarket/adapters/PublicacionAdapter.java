@@ -67,7 +67,7 @@ public class PublicacionAdapter extends RecyclerView.Adapter<PublicacionAdapter.
         if(p.getEstado()!=null&&!"Activo".equals(p.getEstado())) detalle += " · " + p.getEstado();
         h.condicion.setText(detalle);
         h.imagen.setImageDrawable(null);
-        if(p.getImageUrl()!=null)h.imagen.setImageURI(Uri.fromFile(new File(p.getImageUrl())));
+        if(p.getImageUrl()!=null)com.example.bidmarket.cloud.CloudImages.show(h.imagen,p.getImageUrl());
         h.itemView.setOnClickListener(v->click.abrir(p));
     }
     /**

@@ -98,7 +98,7 @@ final class PerfilController {
                     ((TextView)activity.findViewById(R.id.tvPerfilUsuario)).setText("@"+datos.usuario);
                     ((TextView)activity.findViewById(R.id.tvPerfilDescripcion)).setText(
                             datos.descripcion.isEmpty()?"Añade una descripción a tu perfil":datos.descripcion);
-                    activity.findViewById(R.id.btnEditarPerfil).setEnabled(true);
+                    activity.findViewById(R.id.btnEditarPerfil).setEnabled(new com.example.bidmarket.cloud.CloudClient(activity).online());
                     if(!editando) mostrarFoto(datos.foto);
                     if(restaurado!=null&&restaurado.getBoolean("perfil_editando")&&!editando){
                         restaurado.putBoolean("perfil_editando",false);
@@ -219,9 +219,7 @@ final class PerfilController {
         });
     }
     private void mostrarFoto(String ruta){
-        foto.setImageDrawable(null);
-        if(ruta!=null&&new File(ruta).isFile())foto.setImageURI(Uri.fromFile(new File(ruta)));
-        else foto.setImageResource(R.drawable.ic_my_space_minimal);
+        com.example.bidmarket.cloud.CloudImages.show(foto,ruta);
     }
     void guardarEstado(Bundle out){
         out.putBoolean("perfil_editando",editando);

@@ -20,7 +20,7 @@ import com.example.bidmarket.database.BidMarketContract.AuthIdentities;
 
 /**
  * Administra el esquema SQLite de BidMarket+. Crea las tablas, restricciones
- * e índices, carga las categorías iniciales y recrea el esquema al adoptar v9.
+ * e índices, carga categorías y recrea la caché al adoptar Firebase en v10.
  * Usa los nombres de tablas y columnas definidos en {@link BidMarketContract}.
  */
 public final class BidMarketDbHelper extends SQLiteOpenHelper {
@@ -32,7 +32,8 @@ public final class BidMarketDbHelper extends SQLiteOpenHelper {
     /**
      * Versión del esquema que usa la aplicación.
      */
-    public static final int DATABASE_VERSION = 9;
+    public static final int DATABASE_VERSION = 10;
+    private final Context context;
     private static final String AHORA_MS="(CAST(strftime('%s','now') AS INTEGER)*1000 + CAST(substr(strftime('%f','now'),4,3) AS INTEGER))";
 
     /**
@@ -42,6 +43,7 @@ public final class BidMarketDbHelper extends SQLiteOpenHelper {
      */
     public BidMarketDbHelper(Context context) {
         super(context, DATABASE_NAME, null, DATABASE_VERSION);
+        this.context=context.getApplicationContext();
     }
 
     // =====================================================
@@ -85,6 +87,13 @@ public final class BidMarketDbHelper extends SQLiteOpenHelper {
 
         crearIndicesPublicaciones(db);
         insertarCategorias(db);
+        crearCorrespondenciasCloud(db);
+
+}
+
+    /** Crea la relación entre claves Firebase e identificadores locales. */
+    private void crearCorrespondenciasCloud(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE cloud_ids(kind TEXT NOT NULL,remote_id TEXT NOT NULL,local_id INTEGER NOT NULL,PRIMARY KEY(kind,remote_id),UNIQUE(kind,local_id))");
     }
 
     /**
@@ -134,7 +143,7 @@ public final class BidMarketDbHelper extends SQLiteOpenHelper {
                         Usuarios.PROFILE_PICTURE_URL + " TEXT, " +
                         Usuarios.DESCRIPTION + " TEXT NOT NULL DEFAULT '', " +
                         Usuarios.NAME + " TEXT, " +
-                        Usuarios.USER_NAME + " TEXT NOT NULL UNIQUE, " +
+                        Usuarios.USER_NAME + " TEXT NOT NULL, " +
                         Usuarios.RATING_SCORE + " REAL" +
                         ")";
 
@@ -227,7 +236,8 @@ public final class BidMarketDbHelper extends SQLiteOpenHelper {
                         Publicaciones.VENTA + "' CHECK(" +
                         Publicaciones.MODALIDAD + " IN ('" +
                         Publicaciones.VENTA + "','" +
-                        Publicaciones.SUBASTA + "'))" +
+                        Publicaciones.SUBASTA + "')), " +
+                        "cloud_version INTEGER NOT NULL DEFAULT 0" +
 
                         ")";
 
@@ -253,7 +263,7 @@ public final class BidMarketDbHelper extends SQLiteOpenHelper {
                         Publicaciones.TABLE +
                         "(" + Publicaciones.ID + ") ON DELETE CASCADE, " +
 
-                        Imagenes.IMAGE_URL + " TEXT NOT NULL UNIQUE, " +
+                        Imagenes.IMAGE_URL + " TEXT NOT NULL, " +
                         Imagenes.DISPLAY_ORDER + " INTEGER NOT NULL, " +
 
                         "UNIQUE(" +
@@ -349,7 +359,7 @@ public final class BidMarketDbHelper extends SQLiteOpenHelper {
                         Subastas.PROGRAMADA + "','" +
                         Subastas.ACTIVA + "','" +
                         Subastas.FINALIZADA + "','" +
-                        Subastas.CANCELADA + "')), " +
+                        Subastas.CANCELADA + "','SIN_OFERTAS')), " +
 
                         "CHECK(" +
                         Subastas.FIN + " > " + Subastas.INICIO + ")" +
@@ -588,7 +598,8 @@ q     *
                         Mensajes.NO_LEIDO + " CHECK(" +
                         Mensajes.LEIDO + " IN (" +
                         Mensajes.NO_LEIDO + "," +
-                        Mensajes.LEIDO_SI + "))" +
+                        Mensajes.LEIDO_SI + ")), " +
+                        "cloud_sequence INTEGER NOT NULL DEFAULT 0" +
 
                         ")";
 
@@ -649,6 +660,7 @@ q     *
                         Mensajes.ID + ")";
 
         db.execSQL(sql);
+        db.execSQL("CREATE UNIQUE INDEX cloud_message_sequence ON mensajes(chat_id,cloud_sequence)");
     }
 
     /**
@@ -730,18 +742,18 @@ q     *
     }
 
     /**
-     * Reinicio único autorizado para adoptar el esquema definitivo v9.
+     * Reinicio autorizado para adoptar la caché de Firebase v10.
      * Borra todos los registros locales al actualizar desde versiones anteriores.
-     * Los cambios futuros de versión requieren una decisión explícita de migración.
+     * No modifica datos remotos; futuras versiones requieren una migración explícita.
      */
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        if (oldVersion >= 9 || newVersion < 9) {
+        if (oldVersion >= 10 || newVersion < 10) {
             throw new android.database.sqlite.SQLiteException(
                     "El cambio de esquema requiere una migración explícita");
         }
         String[] tablas = {
-                "mensajes", "chats", "pujas", "compras", "notificaciones",
+                "cloud_ids", "mensajes", "chats", "pujas", "compras", "notificaciones",
                 "solicitudes_compra", "favoritos", "imagenes", "subastas",
                 "auth_identities", "publicaciones", "categorias", "usuarios",
                 "cuentas", "valores_originales_v8"
@@ -749,6 +761,8 @@ q     *
         for (String tabla : tablas) {
             db.execSQL("DROP TABLE IF EXISTS " + tabla);
         }
+        context.getSharedPreferences("MisPreferencias",0).edit().clear().commit();
+        context.getSharedPreferences("cloud_operations",0).edit().clear().commit();
         onCreate(db);
     }
 }

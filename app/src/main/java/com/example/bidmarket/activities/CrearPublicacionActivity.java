@@ -12,13 +12,11 @@ import androidx.activity.result.contract.ActivityResultContracts.RequestPermissi
 import android.app.DatePickerDialog;
 import android.app.TimePickerDialog;
 import android.content.Intent;
-import android.net.Uri;
 import android.os.Bundle;
 import android.widget.*;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
-import java.io.*;
 import java.util.*;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -43,7 +41,6 @@ public class CrearPublicacionActivity extends SesionActivity {
     private PublicacionRepository repo;
     private final ExecutorService io=Executors.newSingleThreadExecutor();
     private List<PublicacionRepository.Categoria> categoryList=new ArrayList<>();
-    private String imagenRuta;
     private final ArrayList<String> fotos = new ArrayList<>();
     private final ActivityResultLauncher<Intent> editorFotos = registerForActivityResult(
         new ActivityResultContracts.StartActivityForResult(), result -> {
@@ -58,9 +55,9 @@ public class CrearPublicacionActivity extends SesionActivity {
      * Si no hay fotos, limpia la vista previa.
      */
     private void actualizarPortada() {
-        imagenRuta = fotos.isEmpty() ? null : fotos.get(0);
+        String imagenRuta = fotos.isEmpty() ? null : fotos.get(0);
         imagenVista.setImageDrawable(null);
-        if (imagenRuta != null) imagenVista.setImageURI(Uri.fromFile(new File(imagenRuta)));
+        if (imagenRuta != null) com.example.bidmarket.cloud.CloudImages.show(imagenVista,imagenRuta);
         ((Button)findViewById(R.id.btnSeleccionarImagen)).setText(
             "Gestionar fotografías (" + fotos.size() + "/10)");
     }
@@ -76,7 +73,7 @@ public class CrearPublicacionActivity extends SesionActivity {
         intent.putStringArrayListExtra("rutas", new ArrayList<>(fotos));
         editorFotos.launch(intent);
     }
-    private long finMs=0,editarId=0;
+    private long finMs=0,editarId=0,inicioMs=System.currentTimeMillis();
     private Double latitud=null,longitud=null;
     private final ActivityResultLauncher<String> gpsPermiso=registerForActivityResult(new RequestPermission(), ok->{if(ok)capturarGps();else mensaje("Permiso de ubicación denegado");});
     private final String[] opcionesCondicion={"Nuevo","Usado como nuevo","Buen Estado","Aceptable"};
@@ -189,22 +186,7 @@ public class CrearPublicacionActivity extends SesionActivity {
             latitud=location.getLatitude();longitud=location.getLongitude();mensaje("Ubicación incorporada a la publicación");
         }).addOnFailureListener(this,e->mensaje("No se pudo obtener ubicación"));
     }
-    /**
-     * Copia una imagen al almacenamiento interno y la muestra en la vista previa.
-     * La copia se realiza en segundo plano. Si falla, se muestra un aviso.
-     *
-     * @param uri ubicación de la imagen que se quiere copiar
-     */
-    private void copiarImagen(Uri uri){
-        io.execute(()->{
-            try(InputStream in=getContentResolver().openInputStream(uri)){
-                if(in==null)throw new IOException("No se puede abrir la fotografía");
-                File f=new File(getFilesDir(),"producto_"+UUID.randomUUID()+".img");
-                try(OutputStream out=new FileOutputStream(f)){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);}
-                imagenRuta=f.getAbsolutePath();runOnUiThread(()->imagenVista.setImageURI(Uri.fromFile(f)));
-            }catch(Exception e){runOnUiThread(()->mensaje("No se pudo guardar la imagen"));}
-        });
-    }
+
 
     /**
      * Consulta los datos, las fotos y la información de subasta de la publicación.
@@ -214,6 +196,7 @@ public class CrearPublicacionActivity extends SesionActivity {
         io.execute(()->{
             try(android.database.Cursor c=repo.detalle(editarId)){
                 if(!c.moveToFirst())return;
+                cloudVersion=new com.example.bidmarket.cloud.CloudCache(this).version(editarId);
                 String t=c.getString(3),d=c.getString(4),p=""+c.getLong(5),co=c.getString(6),u=c.getString(8),mo=c.getString(11),im=c.getString(12);
                 long cat=c.getLong(2);
                 if(!c.isNull(9)&&!c.isNull(10)){latitud=c.getDouble(9);longitud=c.getDouble(10);}
@@ -223,7 +206,7 @@ public class CrearPublicacionActivity extends SesionActivity {
                     fotos.clear();fotos.addAll(imagenesGuardadas);
                     titulo.setText(t);descripcion.setText(d);precio.setText(p);ubicacion.setText(u);
                     for(int i=0;i<opcionesCondicion.length;i++)if(opcionesCondicion[i].equals(co))condiciones.setSelection(i);
-                    modalidad.setSelection("SUBASTA".equals(mo)?1:0);if(state!=null){finMs=state[1];finButton.setText("Finaliza: "+new Date(finMs));}
+                    modalidad.setSelection("SUBASTA".equals(mo)?1:0);if(state!=null){inicioMs=state[0];finMs=state[1];finButton.setText("Finaliza: "+new Date(finMs));}
                     actualizarPortada();
                     elegirCategoriaCuandoLista(cat);
                     ((Button)findViewById(R.id.btnPublicar)).setText("Guardar cambios");
@@ -248,6 +231,9 @@ public class CrearPublicacionActivity extends SesionActivity {
      * Si es una subasta, exige una fecha de término futura.
      * Si el repositorio informa un error, muestra un aviso y habilita de nuevo el botón.
      */
+    private long cloudVersion;
+    private boolean guardando;
+    @Override protected void onCloudChanged(){findViewById(R.id.btnPublicar).setEnabled(!guardando&&new com.example.bidmarket.cloud.CloudClient(this).online());}
     private void guardar(){
         String t=titulo.getText().toString().trim(),d=descripcion.getText().toString().trim(),p=precio.getText().toString().trim(),u=ubicacion.getText().toString().trim();
         if(t.isEmpty()||p.isEmpty()||u.isEmpty()||categoryList.isEmpty()){mensaje("Completa título, precio, ciudad y categoría");return;}
@@ -261,11 +247,11 @@ public class CrearPublicacionActivity extends SesionActivity {
         if (fotos.isEmpty()) { mensaje("Debes agregar al menos una imagen"); return; }
         final ArrayList<String> imagenesGuardar = new ArrayList<>(fotos);
         final Double latGuardada=latitud,lonGuardada=longitud;
-        findViewById(R.id.btnPublicar).setEnabled(false);
+        guardando=true;findViewById(R.id.btnPublicar).setEnabled(false);
         io.execute(()->{
-            try{repo.guardar(editarId,id,cat,t,d,valor,condicionSeleccionada,u,imagenRuta,sub,System.currentTimeMillis(),finMs,latGuardada,lonGuardada,imagenesGuardar);
+            try{repo.guardar(editarId,id,cat,t,d,valor,condicionSeleccionada,u,sub,inicioMs,finMs,latGuardada,lonGuardada,imagenesGuardar,cloudVersion);
                 runOnUiThread(()->{mensaje("Publicación guardada");finish();});
-            }catch(Exception e){runOnUiThread(()->{findViewById(R.id.btnPublicar).setEnabled(true);mensaje("Error: "+e.getMessage());});}
+            }catch(Exception e){runOnUiThread(()->{guardando=false;findViewById(R.id.btnPublicar).setEnabled(new com.example.bidmarket.cloud.CloudClient(this).online());mensaje("Error: "+e.getMessage());});}
         });
     }
     /**

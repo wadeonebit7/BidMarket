@@ -96,6 +96,7 @@ public class DashboardActivity extends SesionActivity {
         adapter=new PublicacionAdapter(new java.util.ArrayList<>(),
                 pub->{Intent i=new Intent(this,DetallePublicacionActivity.class);i.putExtra("publicacion_id",(long)pub.getId());startActivity(i);});
         lista.setAdapter(adapter);
+        com.example.bidmarket.cloud.CloudPaging.attach(this,lista,io,()->"catalog",this::reloadCloud);
         findViewById(R.id.fabAgregarPublicacion).setOnClickListener(v->startActivity(new Intent(this,CrearPublicacionActivity.class)));
         findViewById(R.id.btnMiEspacio).setOnClickListener(v->
                 startActivity(new Intent(this,MiEspacioActivity.class)));
@@ -112,6 +113,8 @@ public class DashboardActivity extends SesionActivity {
      * Vuelve a cargar el catálogo en segundo plano al regresar a esta pantalla.
      * Si falla la consulta, muestra un aviso sin reemplazar la lista.
      */
+    @Override protected void onCloudChanged(){reloadCloud();findViewById(R.id.fabAgregarPublicacion).setEnabled(new com.example.bidmarket.cloud.CloudClient(this).online());}
+    private void reloadCloud(){if(repo!=null)io.execute(()->{try{List<Publicacion> pubs=repo.listar(usuarioId);runOnUiThread(()->{if(!isDestroyed())adapter.reemplazar(pubs);});}catch(Exception e){android.util.Log.w("Cloud","Cache",e);}});}
     @Override protected void onResume(){super.onResume();io.execute(()->{
         try{List<Publicacion> pubs=repo.listar(usuarioId);runOnUiThread(()->adapter.reemplazar(pubs));}
         catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}

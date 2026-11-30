@@ -19,3 +19,23 @@ local.properties
 local.properties
 keystore.properties
 *.jks
+
+/functions/node_modules/
+/functions/lib/
+.firebase/
+*-debug.log
+
+# Environment secrets, service accounts and certificates
+.env
+.env.*
+!.env.example
+*firebase-adminsdk*.json
+*service-account*.json
+*.pem
+*.key
+*.keystore
+*.p12
+*.pfx
+*.db
+*.db-*
+*.sqlite*

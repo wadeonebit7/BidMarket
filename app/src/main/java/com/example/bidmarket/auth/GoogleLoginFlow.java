@@ -86,8 +86,6 @@ public final class GoogleLoginFlow {
                 io.execute(() -> {
                     try {
                         Integer id = repository.buscarPerfil(uid);
-                        boolean cuentaLocal=id==null&&user.getEmail()!=null&&user.isEmailVerified()
-                                &&repository.existeCuenta(user.getEmail());
 
                         enPantalla(() -> {
                             if (!esSesionActual(uid)) {
@@ -97,8 +95,6 @@ public final class GoogleLoginFlow {
                             } else if (user.getEmail() == null
                                     || !user.isEmailVerified()) {
                                 fallar(uid, "Google no proporcionó un correo verificado.");
-                            } else if(cuentaLocal){
-                                pedirVinculacion(user);
                             } else {
                                 pedirPerfil(user);
                             }
@@ -124,98 +120,7 @@ public final class GoogleLoginFlow {
         });
     }
 
-    /**
-     * Comprueba que la cuenta activa en Firebase corresponda al ID local guardado.
-     * Si la sesión de Google ya no es válida, la descarta.
-     *
-     * @return {@code true} si la sesión guardada estaba marcada como Google y este
-     *         flujo se encarga de revisarla. No indica que se haya restaurado.
-     *         Devuelve {@code false} si la sesión no estaba marcada como Google.
-     */
-    public boolean restaurarSiEsGoogle() {
-        SharedPreferences prefs = preferencias();
-
-        if (!"GOOGLE".equals(prefs.getString("auth_provider", ""))) {
-            return false;
-        }
-
-        int idGuardado = prefs.getInt("usuario_id", -1);
-        FirebaseUser actual = auth.getCurrentUser();
-
-        if (actual == null || idGuardado <= 0) {
-            descartarSesionGoogle();
-            return true;
-        }
-
-        String uid = actual.getUid();
-        bloquear(true);
-
-        io.execute(() -> {
-            try {
-                Integer id = repository.buscarPerfil(uid);
-
-                enPantalla(() -> {
-                    if (esSesionActual(uid) && id != null && id == idGuardado) {
-                        entrar(id);
-                    } else {
-                        descartarSesionGoogle();
-                    }
-                });
-            } catch (RuntimeException e) {
-                Log.w("BidMarketAuth", "No se pudo restaurar la sesión de Google", e);
-                enPantalla(this::descartarSesionGoogle);
-            }
-        });
-
-        return true;
-    }
-
-    private void pedirVinculacion(FirebaseUser user){
-        String uid=user.getUid(),correo=user.getEmail();
-        EditText clave=new EditText(activity);
-        clave.setSingleLine(true);clave.setHint("Contraseña de BidMarket");
-        clave.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        clave.setSaveEnabled(false);
-        LinearLayout contenedor=new LinearLayout(activity);
-        int margen=Math.round(24*activity.getResources().getDisplayMetrics().density);
-        contenedor.setPadding(margen,0,margen,0);contenedor.addView(clave,new LinearLayout.LayoutParams(-1,-2));
-        AlertDialog dialogo=new AlertDialog.Builder(activity).setTitle("Vincular con Google")
-                .setMessage("Ya tienes una cuenta BidMarket con "+correo+
-                        ". Confirma su contraseña para usar Google con el mismo perfil.")
-                .setView(contenedor).setNegativeButton("Cancelar",(d,w)->fallar(uid,null))
-                .setPositiveButton("Vincular",null).setOnCancelListener(d->fallar(uid,null)).create();
-        dialogo.setOnShowListener(d->dialogo.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
-            String password=clave.getText().toString();
-            if(password.isEmpty()){clave.setError("Ingresa tu contraseña de BidMarket");return;}
-            if(!sesionVerificada(uid,correo)){dialogo.dismiss();fallar(uid,"Vuelve a iniciar sesión con Google");return;}
-            v.setEnabled(false);dialogo.setCancelable(false);dialogo.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(false);
-            io.execute(()->{
-                try{
-                    if(!sesionVerificada(uid,correo))throw new IllegalStateException("La sesión de Google cambió");
-                    int perfil=repository.vincular(uid,correo,password);
-                    enPantalla(()->{
-                        clave.setText("");dialogo.dismiss();
-                        if(sesionVerificada(uid,correo))entrar(perfil);else fallar(uid,"Vuelve a iniciar sesión con Google");
-                    });
-                }catch(RuntimeException error){
-                    enPantalla(()->{
-                        clave.setText("");clave.setError(error.getMessage());
-                        v.setEnabled(true);dialogo.setCancelable(true);dialogo.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(true);
-                    });
-                }
-            });
-        }));
-        dialogo.show();
-        if(dialogo.getWindow()!=null)dialogo.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
-    }
-
-    private boolean sesionVerificada(String uid,String correo){
-        FirebaseUser user=auth.getCurrentUser();
-        return user!=null&&uid.equals(user.getUid())&&user.isEmailVerified()
-                &&correo!=null&&correo.equalsIgnoreCase(user.getEmail());
-    }
-
-    /**
+/**
      * Pide nombre, nombre de usuario y aceptación de los términos para crear
      * el perfil local. Comprueba que la cuenta de Google siga siendo la misma.
      *
@@ -338,23 +243,7 @@ public final class GoogleLoginFlow {
         alEntrar.accept(usuarioId);
     }
 
-    /**
-     * Cierra la sesión de Firebase, elimina los datos de sesión guardados
-     * y vuelve a mostrar el formulario para que el usuario pueda intentar entrar.
-     */
-    private void descartarSesionGoogle() {
-        auth.signOut();
-        preferencias().edit()
-                .remove("usuario_id")
-                .remove("auth_provider")
-                .apply();
-        activity.findViewById(com.example.bidmarket.R.id.main)
-                .setVisibility(View.VISIBLE);
-        bloquear(false);
-        avisar("Vuelve a iniciar sesión con Google.");
-    }
-
-    /**
+/**
      * Obtiene las preferencias donde se guardan los datos de sesión.
      *
      * @return preferencias privadas de la aplicación usadas para la sesión.
